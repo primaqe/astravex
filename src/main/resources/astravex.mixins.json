@@ -1,0 +1,32 @@
+{
+	"required": true,
+	"package": "dev.astravex.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": ["ArmorStandRenderStateMixin",
+		"ArmorStandRendererMixin",
+		"AvatarRendererMixin",
+		"BossBarAccessor",
+		"CameraMixin",
+		"CapeLayerMixin",
+		"ClientClockManagerMixin",
+		"ContainerScreenAccessor",
+		"EntityRenderDispatcherMixin",
+		"EntityRendererMixin",
+		"EquipmentLayerRendererMixin",
+		"FogRendererMixin",
+		"HudMixin",
+		"HumanoidModelMixin",
+		"InventoryScreenMixin",
+		"ItemInHandRendererMixin",
+		"ItemModelResolverMixin",
+		"LevelRendererMixin",
+		"LivingEntityMixin",
+		"ParticleEngineMixin",
+		"PlayerTabOverlayMixin",
+		"SkyRendererMixin",
+		"TabListAccessor",
+		"TooltipPositionerMixin"],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

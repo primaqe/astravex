@@ -1,0 +1,262 @@
+package dev.astravex;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Everything on the Customize page. Each group has its own switch; colors are 0xRRGGBB. */
+public final class Style {
+	public static final class Theme {
+		public boolean on = true;
+		public int preset;
+		public int color = 0xA05CFF;
+		public int background;
+		public float panels = 0.77f;
+	}
+
+	/** Offsets in blocks, turns in degrees. */
+	public static final class HandPlace {
+		public float x;
+		public float y;
+		public float z;
+		public float turnX;
+		public float turnY;
+		public float turnZ;
+		public float size = 1;
+
+		public HandPlace copy() {
+			HandPlace copy = new HandPlace();
+			copy.x = x;
+			copy.y = y;
+			copy.z = z;
+			copy.turnX = turnX;
+			copy.turnY = turnY;
+			copy.turnZ = turnZ;
+			copy.size = size;
+			return copy;
+		}
+	}
+
+	public static final class Hand {
+		public boolean on = true;
+		public HandPlace all = new HandPlace();
+		/** By item, for weapons with a place of their own. */
+		public Map<String, HandPlace> own = new HashMap<>();
+	}
+
+	public static final class Swing {
+		public boolean on = true;
+		public float speed = 1;
+		public int kind;
+		public boolean steady = true;
+	}
+
+	/** null and -1 keep the original. */
+	public static final class Skin {
+		public String name;
+		public String item;
+		public int color = -1;
+	}
+
+	public static final class Skins {
+		public boolean on = true;
+		public Map<String, Skin> items = new HashMap<>();
+	}
+
+	public static final class Trail {
+		public boolean on;
+		public int kind;
+		public int color = 0x7FEBDC;
+		public boolean rainbow;
+		public float size = 0.8f;
+	}
+
+	public static final class Pet {
+		public boolean on = true;
+		public boolean hide;
+		public boolean glow;
+		public float size = 1;
+	}
+
+	public static final class View {
+		public boolean on = true;
+		public boolean follow = true;
+		public float distance = 1;
+	}
+
+	public static final class Board {
+		public boolean on = true;
+		public boolean tab = true;
+		public boolean date = true;
+		public boolean time = true;
+		public boolean place = true;
+		public boolean coins = true;
+		public boolean bits = true;
+		public boolean website;
+		/** Words that hide a line, separated by commas. */
+		public String hidden = "";
+	}
+
+	public static final class Tooltips {
+		public boolean on = true;
+		public boolean price = true;
+		public boolean craft = true;
+		public boolean upgrades = true;
+		public boolean scroll = true;
+	}
+
+	public record Shortcut(String name, String command) {
+	}
+
+	public static final class Wheel {
+		public boolean on = true;
+		public List<Shortcut> entries = new ArrayList<>(List.of(new Shortcut("Hub", "hub"), new Shortcut("Bazaar", "bz"), new Shortcut("Dungeon Hub", "warp dungeon_hub"),
+				new Shortcut("Auctions", "ah"), new Shortcut("Garden", "warp garden"), new Shortcut("Storage", "storage"), new Shortcut("Island", "is"), new Shortcut("Wardrobe", "wardrobe")));
+	}
+
+	public static final class Damage {
+		public boolean on = true;
+		public boolean shorten = true;
+		public int normal = 0xAAB4C8;
+		public int crit = 0xFFB13D;
+		public boolean records = true;
+	}
+
+	public static final class Ring {
+		public boolean on = true;
+		public float size = 10;
+		public boolean ready = true;
+	}
+
+	public static final class SlayerCard {
+		public boolean on = true;
+	}
+
+	public static final class Hits {
+		public boolean on;
+		public int sound = 1;
+		public float volume = 0.5f;
+		public boolean marker = true;
+		public boolean streak = true;
+	}
+
+	public static final class Sky {
+		public boolean on;
+		public boolean ownColor = true;
+		public int color = 0xB06CFF;
+		public boolean ownTime = true;
+		public float time = 18.5f;
+		public int fog;
+		public boolean outline = true;
+		public int outlineColor = 0x7FEBDC;
+		public float outlineWidth = 3;
+	}
+
+	public static final class Saver {
+		public boolean on;
+		public float below = 60;
+		public boolean always;
+		public boolean players = true;
+		public float playerDistance = 16;
+		public boolean particles = true;
+		public boolean numbers = true;
+	}
+
+	public static final class Island {
+		public boolean on = true;
+		public boolean contests = true;
+		public boolean auction = true;
+		public boolean big = true;
+		public boolean forge = true;
+		public boolean invites = true;
+	}
+
+	/** Pictures are named like their file, or like one of the mod's own designs. */
+	public static final class Cape {
+		public boolean on;
+		public String cape = "Aurora";
+		public int capeColor = 0x25BFAE;
+		public String wings = "None";
+		public int wingColor = 0xF4F4F7;
+		public float wingSize = 1;
+		public float flap = 1;
+	}
+
+	public static final class Emotes {
+		public boolean on = true;
+		public boolean camera = true;
+	}
+
+	public static final class Inspect {
+		public boolean on = true;
+		public float speed = 1;
+		public float size = 1.2f;
+	}
+
+	/** One saved look; null parts have never been saved. */
+	public static final class Outfit {
+		public String name = "";
+		public Hand hand;
+		public Swing swing;
+		public Skins skins;
+		public Trail trail;
+		public Pet pet;
+		public Cape cape;
+		public float sizeX = 1;
+		public float sizeY = 1;
+		public float sizeZ = 1;
+	}
+
+	public static final class Outfits {
+		public boolean on = true;
+		public List<Outfit> saved = new ArrayList<>();
+	}
+
+	public static final class Vignette {
+		public boolean on = true;
+		public float below = 40;
+		public int color = 0xFF2233;
+		public boolean pulse = true;
+	}
+
+	public static final class Combo {
+		public boolean on = true;
+		public float size = 1;
+	}
+
+	public static final class PetCard {
+		public boolean on = true;
+	}
+
+	public static final class Bestiary {
+		public boolean on = true;
+		public boolean card = true;
+	}
+
+	public Theme theme = new Theme();
+	public Hand hand = new Hand();
+	public Swing swing = new Swing();
+	public Skins skins = new Skins();
+	public Trail trail = new Trail();
+	public Pet pet = new Pet();
+	public View view = new View();
+	public Board board = new Board();
+	public Tooltips tooltips = new Tooltips();
+	public Wheel wheel = new Wheel();
+	public Damage damage = new Damage();
+	public Ring ring = new Ring();
+	public SlayerCard slayer = new SlayerCard();
+	public Hits hits = new Hits();
+	public Sky sky = new Sky();
+	public Saver saver = new Saver();
+	public Island island = new Island();
+	public Cape cape = new Cape();
+	public Emotes emotes = new Emotes();
+	public Inspect inspect = new Inspect();
+	public Outfits outfits = new Outfits();
+	public Vignette vignette = new Vignette();
+	public Combo combo = new Combo();
+	public PetCard petCard = new PetCard();
+	public Bestiary bestiary = new Bestiary();
+}

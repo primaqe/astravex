@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "astravex",
+	"version": "${version}",
+	"name": "Astravex",
+	"description": "Finds your items, plans your crafts, coaches your money making and checks your gear on Hypixel SkyBlock.",
+	"authors": ["Astravex"],
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.astravex.AstravexClient"]
+	},
+	"mixins": ["astravex.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

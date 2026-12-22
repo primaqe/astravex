@@ -1,0 +1,22 @@
+{
+	"providers": [
+		{
+			"type": "ttf",
+			"file": "astravex:inter-medium.ttf",
+			"size": 8.0,
+			"oversample": 1,
+			"shift": [
+				0,
+				0
+			]
+		},
+		{
+			"type": "reference",
+			"id": "minecraft:include/default"
+		},
+		{
+			"type": "reference",
+			"id": "minecraft:include/unifont"
+		}
+	]
+}

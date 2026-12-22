@@ -1,0 +1,717 @@
+package dev.astravex.ui;
+
+import dev.astravex.Astravex;
+import dev.astravex.Style;
+import dev.astravex.extra.Capes;
+import dev.astravex.extra.Extras;
+import dev.astravex.extra.Outfits;
+import dev.astravex.extra.Skins;
+import dev.astravex.game.Catalog;
+import dev.astravex.game.Items;
+import dev.astravex.ui.Ui.Icon;
+import dev.astravex.ui.Ui.Type;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Util;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+
+import java.awt.Color;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.DoubleFunction;
+import java.util.function.DoubleSupplier;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
+
+/** How things look and feel: every feature has a switch, and a click on it shows its options. */
+final class CustomizePage extends Page {
+	private static final List<String> TABS = List.of("Looks", "Interface", "Fights", "World");
+	private static final List<String> SLOTS = List.of("Held", "Head", "Chest", "Legs", "Feet");
+
+	private sealed interface Option {
+	}
+
+	private record Slider(String name, double min, double max, double step, DoubleSupplier get, Consumer<Float> set, DoubleFunction<String> show) implements Option {
+	}
+
+	private record Choice(String name, List<String> names, IntSupplier get, IntConsumer set) implements Option {
+	}
+
+	private record Toggle(String name, BooleanSupplier get, Consumer<Boolean> set) implements Option {
+	}
+
+	private record Hue(String name, IntSupplier get, IntConsumer set) implements Option {
+	}
+
+	private record Words(String name, String hint, Supplier<String> get, Consumer<String> set) implements Option {
+	}
+
+	private record Outfit(int index) implements Option {
+	}
+
+	private record Button(Supplier<String> name, String label, Runnable run) implements Option {
+	}
+
+	private record Feature(String name, String text, BooleanSupplier get, Consumer<Boolean> set, List<Option> options) {
+	}
+
+	/** @param option null for the feature's own row */
+	private record Row(Feature feature, Option option) {
+	}
+
+	private static int tab;
+	private static String opened = "";
+	private static int skinSlot;
+	/** Shows the game next to the page instead of the backdrop. */
+	private static boolean live;
+
+	private final Astravex mod;
+	private final Style style;
+	private List<List<Feature>> features;
+	/** The filled outfit a click on Save would replace, or -1. */
+	private int sure = -1;
+	private final List<Row> rows = new ArrayList<>();
+	private final Map<Option, Input> fields = new IdentityHashMap<>();
+	private final Map<Object, Double> knobs = new HashMap<>();
+	private Option dragged;
+	private Area draggedRow;
+	private boolean draggedShade;
+	private long lastFrame = Util.getMillis();
+	private double seconds;
+
+	CustomizePage(Area area, Astravex mod) {
+		super(area);
+		this.mod = mod;
+		style = mod.settings().style;
+		build();
+	}
+
+	/** Putting on an outfit exchanges parts of the style, so the options have to look at the new ones. */
+	private void build() {
+		features = List.of(looks(), interfaces(), fights(), world());
+		refresh();
+	}
+
+	static boolean live() {
+		return live;
+	}
+
+	// ---- the features
+
+	private static Slider slider(String name, double min, double max, double step, DoubleSupplier get, Consumer<Float> set, String format) {
+		return new Slider(name, min, max, step, get, set, value -> String.format(Locale.ROOT, format, value));
+	}
+
+	private static ItemStack held() {
+		LocalPlayer player = Minecraft.getInstance().player;
+		return player == null ? ItemStack.EMPTY : player.getMainHandItem();
+	}
+
+	private Style.HandPlace place() {
+		return Extras.place(held());
+	}
+
+	private List<Feature> looks() {
+		Style.Hand hand = style.hand;
+		Style.Swing swing = style.swing;
+		Style.Trail trail = style.trail;
+		Style.Pet pet = style.pet;
+		Style.View view = style.view;
+		Style.Cape cape = style.cape;
+		List<String> capes = Capes.capes();
+		List<String> wings = Capes.wings();
+		List<Option> outfits = new ArrayList<>();
+		for (int i = 0; i < Outfits.COUNT; i++) outfits.add(new Outfit(i));
+		return List.of(
+				new Feature("Item in hand", "Move, turn and scale what you hold", () -> hand.on, on -> hand.on = on, List.of(
+						new Choice("Change it for", List.of("All items", "This item"), () -> hand.own.containsKey(Skins.key(held())) ? 1 : 0, this::ownPlace),
+						slider("Size", 0.2, 2.5, 0.05, () -> place().size, value -> place().size = value, "%.2fx"),
+						slider("Left / right", -1, 1, 0.02, () -> place().x, value -> place().x = value, "%+.2f"),
+						slider("Down / up", -1, 1, 0.02, () -> place().y, value -> place().y = value, "%+.2f"),
+						slider("Far / near", -1, 1, 0.02, () -> place().z, value -> place().z = value, "%+.2f"),
+						slider("Tilt", -180, 180, 5, () -> place().turnX, value -> place().turnX = value, "%.0f°"),
+						slider("Turn", -180, 180, 5, () -> place().turnY, value -> place().turnY = value, "%.0f°"),
+						slider("Roll", -180, 180, 5, () -> place().turnZ, value -> place().turnZ = value, "%.0f°"),
+						new Button(() -> "Back to normal", "Reset", this::resetPlace))),
+				new Feature("Swing style", "How your hand moves when you hit, not how fast you hit", () -> swing.on, on -> swing.on = on, List.of(
+						new Choice("Style", List.of("Normal", "Smooth", "1.8", "None"), () -> swing.kind, value -> swing.kind = value),
+						slider("Speed", 0.2, 2, 0.05, () -> swing.speed, value -> swing.speed = value, "%.2fx"),
+						new Toggle("Keep the hand still when items update", () -> swing.steady, on -> swing.steady = on),
+						new Button(() -> "See it in the live view", "Swing", CustomizePage::showSwing))),
+				new Feature("Item looks", "Other names, colors and textures for your items", () -> style.skins.on, on -> style.skins.on = on, List.of(
+						new Choice("Item", SLOTS, () -> skinSlot, this::chooseSkin),
+						new Words("Name", "New name, &6 for colors", () -> text(skin(false).name), value -> editSkin(skin -> skin.name = value.isBlank() ? null : value)),
+						new Words("Looks like", "Any item's name", () -> skin(false).item == null ? "" : mod.catalog.name(skin(false).item), this::skinItem),
+						new Toggle("Dye it", () -> skin(false).color >= 0, on -> editSkin(skin -> skin.color = on ? 0xB06CFF : -1)),
+						new Hue("Dye color", () -> Math.max(0, skin(false).color), value -> editSkin(skin -> skin.color = value)),
+						new Button(() -> skinTarget().isEmpty() ? "No item there" : "Now: " + Items.name(skinTarget()), "Reset", this::resetSkin))),
+				new Feature("Trails and auras", "Particles around you that only you see", () -> trail.on, on -> trail.on = on, List.of(
+						new Choice("Shape", List.of("Trail", "Halo", "Orbit", "Ring"), () -> trail.kind, value -> trail.kind = value),
+						new Toggle("Rainbow", () -> trail.rainbow, on -> trail.rainbow = on),
+						new Hue("Color", () -> trail.color, value -> trail.color = value),
+						slider("Size", 0.3, 2, 0.05, () -> trail.size, value -> trail.size = value, "%.2f"))),
+				new Feature("Pet style", "Scale your pet, hide it or let it glow", () -> pet.on, on -> pet.on = on, List.of(
+						slider("Size", 0.3, 5, 0.1, () -> pet.size, value -> pet.size = value, "%.1fx"),
+						new Toggle("Glow in its rarity color", () -> pet.glow, on -> pet.glow = on),
+						new Toggle("Hide it", () -> pet.hide, on -> pet.hide = on))),
+				new Feature("Giant camera", "The F5 view moves back with your player size", () -> view.on, on -> view.on = on, List.of(
+						new Toggle("Follow my player size", () -> view.follow, on -> view.follow = on),
+						slider("Distance", 0.3, 4, 0.1, () -> view.distance, value -> view.distance = value, "%.1fx"))),
+				new Feature("Cape and wings", "The mod's designs or your own pictures", () -> cape.on, on -> cape.on = on, List.of(
+						new Choice("Cape", capes, () -> Math.max(0, capes.indexOf(cape.cape)), value -> cape.cape = capes.get(value)),
+						new Hue("Color of the plain cape", () -> cape.capeColor, value -> cape.capeColor = value),
+						new Choice("Wings", wings, () -> Math.max(0, wings.indexOf(cape.wings)), value -> cape.wings = wings.get(value)),
+						new Hue("Color of the wings", () -> cape.wingColor, value -> cape.wingColor = value),
+						slider("Size of the wings", 0.4, 2.5, 0.05, () -> cape.wingSize, value -> cape.wingSize = value, "%.2fx"),
+						slider("Flapping", 0, 2, 0.1, () -> cape.flap, value -> cape.flap = value, "%.1fx"),
+						new Button(() -> "Your pictures (PNG or JPG)", "Folder", CustomizePage::openPictures),
+						new Button(() -> "Added a picture?", "Reload", () -> {
+							Capes.reload();
+							build();
+						}))),
+				new Feature("Emotes", "Hold B, choose one and see yourself dance", () -> style.emotes.on, on -> style.emotes.on = on, List.of(
+						new Toggle("Turn the camera to see me", () -> style.emotes.camera, on -> style.emotes.camera = on))),
+				new Feature("Item inspect", "Hold H to turn the item in your hand", () -> style.inspect.on, on -> style.inspect.on = on, List.of(
+						slider("Speed", 0.2, 4, 0.1, () -> style.inspect.speed, value -> style.inspect.speed = value, "%.1fx"),
+						slider("Size", 0.5, 2, 0.05, () -> style.inspect.size, value -> style.inspect.size = value, "%.2fx"))),
+				new Feature("Outfit saver", "Everything on this tab and your player size, saved as a look", () -> style.outfits.on, on -> style.outfits.on = on, outfits));
+	}
+
+	private List<Feature> interfaces() {
+		Style.Theme theme = style.theme;
+		Style.Board board = style.board;
+		Style.Tooltips tooltips = style.tooltips;
+		Style.Island island = style.island;
+		List<Option> wheel = new ArrayList<>();
+		while (style.wheel.entries.size() < 8) style.wheel.entries.add(new Style.Shortcut("", ""));
+		for (int i = 0; i < 8; i++) {
+			int index = i;
+			wheel.add(new Words("Place " + (i + 1), "Name = command", () -> {
+				Style.Shortcut entry = style.wheel.entries.get(index);
+				return entry.command().isEmpty() ? entry.name() : entry.name() + " = " + entry.command();
+			}, value -> {
+				String[] parts = value.split("=", 2);
+				style.wheel.entries.set(index, new Style.Shortcut(parts[0].strip(), parts.length > 1 ? parts[1].strip() : ""));
+			}));
+		}
+		return List.of(
+				new Feature("Theme", "Colors and background of Astravex", () -> theme.on, on -> theme.on = on, List.of(
+						new Choice("Accent", Ui.THEMES, () -> theme.preset, value -> theme.preset = value),
+						new Hue("Own color", () -> theme.color, value -> {
+							theme.color = value;
+							theme.preset = Ui.THEMES.size() - 1;
+						}),
+						new Choice("Background", List.of("Galaxy", "Dark", "Blur", "Clear"), () -> theme.background, value -> theme.background = value),
+						slider("Panel darkness", 0.2, 1, 0.05, () -> theme.panels, value -> theme.panels = value, "%.2f"))),
+				new Feature("Scoreboard and player list", "A cleaner look with only the lines you want", () -> board.on, on -> board.on = on, List.of(
+						new Toggle("Player list (Tab) too", () -> board.tab, on -> board.tab = on),
+						new Toggle("Date and server", () -> board.date, on -> board.date = on),
+						new Toggle("Time", () -> board.time, on -> board.time = on),
+						new Toggle("Location", () -> board.place, on -> board.place = on),
+						new Toggle("Purse", () -> board.coins, on -> board.coins = on),
+						new Toggle("Bits", () -> board.bits, on -> board.bits = on),
+						new Toggle("Website", () -> board.website, on -> board.website = on),
+						new Words("Hide lines with", "words, separated by commas", () -> board.hidden, value -> board.hidden = value))),
+				new Feature("Better tooltips", "Worth, craft cost and scrolling for long descriptions", () -> tooltips.on, on -> tooltips.on = on, List.of(
+						new Toggle("Price", () -> tooltips.price, on -> tooltips.price = on),
+						new Toggle("Craft cost", () -> tooltips.craft, on -> tooltips.craft = on),
+						new Toggle("What the upgrades are worth", () -> tooltips.upgrades, on -> tooltips.upgrades = on),
+						new Toggle("Scroll with the mouse wheel", () -> tooltips.scroll, on -> tooltips.scroll = on))),
+				new Feature("Quick wheel", "Hold V, point at a place and let go", () -> style.wheel.on, on -> style.wheel.on = on, wheel),
+				new Feature("Event island", "A pill at the top for events, forge and party invites", () -> island.on, on -> island.on = on, List.of(
+						new Toggle("Farming contests", () -> island.contests, on -> island.contests = on),
+						new Toggle("Dark auctions", () -> island.auction, on -> island.auction = on),
+						new Toggle("Festivals and other big events", () -> island.big, on -> island.big = on),
+						new Toggle("Finished forge items", () -> island.forge, on -> island.forge = on),
+						new Toggle("Party invites", () -> island.invites, on -> island.invites = on))),
+				new Feature("Pet XP card", "Time and candy to the next level. Needs the pet in Hypixel's player list", () -> style.petCard.on, on -> style.petCard.on = on, List.of()),
+				new Feature("Bestiary tracker", "Counts your kills to the next tier, see /av bestiary", () -> style.bestiary.on, on -> style.bestiary.on = on, List.of(
+						new Toggle("Card on the screen", () -> style.bestiary.card, on -> style.bestiary.card = on))));
+	}
+
+	private List<Feature> fights() {
+		Style.Damage damage = style.damage;
+		Style.Ring ring = style.ring;
+		Style.Hits hits = style.hits;
+		Style.Vignette vignette = style.vignette;
+		return List.of(
+				new Feature("Damage numbers", "Short numbers in your colors, and your record hit", () -> damage.on, on -> damage.on = on, List.of(
+						new Toggle("Shorten them", () -> damage.shorten, on -> damage.shorten = on),
+						new Hue("Normal hits", () -> damage.normal, value -> damage.normal = value),
+						new Hue("Critical hits", () -> damage.crit, value -> damage.crit = value),
+						new Toggle("Celebrate record hits", () -> damage.records, on -> damage.records = on),
+						new Button(() -> mod.shared.bestHit == 0 ? "No record yet" : "Your record: " + dev.astravex.game.Text.coins(mod.shared.bestHit), "Reset", () -> mod.shared.bestHit = 0))),
+				new Feature("Cooldown ring", "The held item's ability around your crosshair", () -> ring.on, on -> ring.on = on, List.of(
+						slider("Size", 6, 30, 1, () -> ring.size, value -> ring.size = value, "%.0f"),
+						new Toggle("Flash when it is ready", () -> ring.ready, on -> ring.ready = on))),
+				new Feature("Slayer card", "Boss time, bosses to the next level and cost per boss", () -> style.slayer.on, on -> style.slayer.on = on, List.of()),
+				new Feature("Hit feedback", "Sounds, a crosshair flash and a kill streak", () -> hits.on, on -> hits.on = on, List.of(
+						new Choice("Sound", Crosshair.SOUNDS, () -> hits.sound, value -> {
+							hits.sound = value;
+							Crosshair.play(1);
+						}),
+						slider("Volume", 0.05, 1, 0.05, () -> hits.volume, value -> hits.volume = value, "%.2f"),
+						new Toggle("Crosshair flash", () -> hits.marker, on -> hits.marker = on),
+						new Toggle("Kill streak", () -> hits.streak, on -> hits.streak = on))),
+				new Feature("Health warning", "The edge of the screen glows when your health is low", () -> vignette.on, on -> vignette.on = on, List.of(
+						slider("Start below", 10, 90, 5, () -> vignette.below, value -> vignette.below = value, "%.0f%%"),
+						new Hue("Color", () -> vignette.color, value -> vignette.color = value),
+						new Toggle("Heartbeat", () -> vignette.pulse, on -> vignette.pulse = on))),
+				new Feature("Combo meter", "A rank from D to S for killing quickly", () -> style.combo.on, on -> style.combo.on = on, List.of(
+						slider("Size", 0.5, 2, 0.05, () -> style.combo.size, value -> style.combo.size = value, "%.2fx"))));
+	}
+
+	private List<Feature> world() {
+		Style.Sky sky = style.sky;
+		Style.Saver saver = style.saver;
+		return List.of(
+				new Feature("Beautiful SkyBlock", "Your own sky, time of day, fog and block outline", () -> sky.on, on -> sky.on = on, List.of(
+						new Toggle("Own sky color", () -> sky.ownColor, on -> sky.ownColor = on),
+						new Hue("Sky", () -> sky.color, value -> sky.color = value),
+						new Toggle("Own time of day", () -> sky.ownTime, on -> sky.ownTime = on),
+						new Slider("Time", 0, 24, 0.25, () -> sky.time, value -> sky.time = value, value -> String.format(Locale.ROOT, "%d:%02d", (int) value, Math.round(value % 1 * 60))),
+						new Choice("Fog", List.of("Normal", "None", "Hazy", "Thick"), () -> sky.fog, value -> sky.fog = value),
+						new Toggle("Own block outline", () -> sky.outline, on -> sky.outline = on),
+						new Hue("Outline", () -> sky.outlineColor, value -> sky.outlineColor = value),
+						slider("Outline width", 1, 10, 0.5, () -> sky.outlineWidth, value -> sky.outlineWidth = value, "%.1f"))),
+				new Feature("Performance mode", "Hides things while your game runs slowly", () -> saver.on, on -> saver.on = on, List.of(
+						slider("Start below", 20, 240, 5, () -> saver.below, value -> saver.below = value, "%.0f FPS"),
+						new Toggle("Always, not only when it is slow", () -> saver.always, on -> saver.always = on),
+						new Toggle("Hide distant players", () -> saver.players, on -> saver.players = on),
+						slider("Players farther than", 4, 64, 2, () -> saver.playerDistance, value -> saver.playerDistance = value, "%.0f blocks"),
+						new Toggle("Hide particles", () -> saver.particles, on -> saver.particles = on),
+						new Toggle("Hide damage numbers", () -> saver.numbers, on -> saver.numbers = on))));
+	}
+
+	// ---- hand and item looks
+
+	private void ownPlace(int choice) {
+		String key = Skins.key(held());
+		if (key == null) return;
+		if (choice == 1) style.hand.own.computeIfAbsent(key, k -> style.hand.all.copy());
+		else style.hand.own.remove(key);
+	}
+
+	private void resetPlace() {
+		String key = Skins.key(held());
+		if (key != null && style.hand.own.containsKey(key)) style.hand.own.put(key, new Style.HandPlace());
+		else style.hand.all = new Style.HandPlace();
+	}
+
+	/** Only moves the picture; the server is not told about a hit. */
+	private static void showSwing() {
+		LocalPlayer player = Minecraft.getInstance().player;
+		if (player == null) return;
+		player.swinging = true;
+		player.swingTime = -1;
+		player.swingingArm = net.minecraft.world.InteractionHand.MAIN_HAND;
+	}
+
+	private static void openPictures() {
+		try {
+			Files.createDirectories(Capes.folder());
+			Util.getPlatform().openPath(Capes.folder());
+		} catch (IOException e) {
+			Astravex.LOGGER.warn("Could not open the folder for pictures", e);
+		}
+	}
+
+	private static Area wear(Area row) {
+		return new Area(row.right() - 114, row.y() + 5, 50, 18);
+	}
+
+	private static Area save(Area row) {
+		return new Area(row.right() - 60, row.y() + 5, 50, 18);
+	}
+
+	private boolean clickOutfit(int index, Area row, double x, double y) {
+		if (wear(row).contains(x, y)) {
+			sure = -1;
+			if (!Outfits.wear(mod.settings(), index)) return false;
+			build();
+			return true;
+		}
+		if (!save(row).contains(x, y)) return false;
+		if (!Outfits.empty(style, index) && sure != index) {
+			sure = index;
+			return true;
+		}
+		sure = -1;
+		Outfits.save(mod.settings(), index);
+		return true;
+	}
+
+	/** A text field that writes through with every letter. */
+	private void field(GuiGraphicsExtractor graphics, Option option, Area place, String hint, String text, Consumer<String> set, int mouseX, int mouseY) {
+		Input input = fields.computeIfAbsent(option, key -> {
+			Input field = new Input(place, hint, null, () -> {
+			});
+			field.text = text;
+			field.inRow = true;
+			field.changed = () -> {
+				set.accept(field.text);
+				changed();
+			};
+			inputs.add(field);
+			return field;
+		});
+		input.area = place;
+		input.draw(graphics, mouseX, mouseY);
+	}
+
+	private static String text(String text) {
+		return text == null ? "" : text;
+	}
+
+	private static ItemStack skinTarget() {
+		LocalPlayer player = Minecraft.getInstance().player;
+		if (player == null) return ItemStack.EMPTY;
+		return player.getItemBySlot(switch (skinSlot) {
+			case 1 -> EquipmentSlot.HEAD;
+			case 2 -> EquipmentSlot.CHEST;
+			case 3 -> EquipmentSlot.LEGS;
+			case 4 -> EquipmentSlot.FEET;
+			default -> EquipmentSlot.MAINHAND;
+		});
+	}
+
+	private Style.Skin skin(boolean create) {
+		String key = Skins.key(skinTarget());
+		if (key == null) return new Style.Skin();
+		return create ? style.skins.items.computeIfAbsent(key, k -> new Style.Skin()) : style.skins.items.getOrDefault(key, new Style.Skin());
+	}
+
+	private void editSkin(Consumer<Style.Skin> change) {
+		change.accept(skin(true));
+	}
+
+	private void chooseSkin(int slot) {
+		skinSlot = slot;
+		clearFields();
+	}
+
+	private void skinItem(String text) {
+		Catalog.Item item = text.strip().length() < 3 ? null : mod.catalog.byName(text.strip());
+		if (item == null && text.strip().length() >= 3) item = mod.catalog.search(text.strip(), 1).stream().findFirst().orElse(null);
+		String id = item == null ? null : item.id();
+		editSkin(skin -> skin.item = id);
+	}
+
+	private void resetSkin() {
+		String key = Skins.key(skinTarget());
+		if (key != null) style.skins.items.remove(key);
+		clearFields();
+	}
+
+	// ---- the page
+
+	private void clearFields() {
+		fields.clear();
+		inputs.clear();
+	}
+
+	private void refresh() {
+		rows.clear();
+		clearFields();
+		for (Feature feature : features.get(tab)) {
+			rows.add(new Row(feature, null));
+			if (feature.name.equals(opened)) feature.options.forEach(option -> rows.add(new Row(feature, option)));
+		}
+	}
+
+	private void changed() {
+		Ui.theme(style.theme);
+		mod.changed();
+	}
+
+	@Override
+	String title() {
+		return "Customize";
+	}
+
+	@Override
+	String subtitle() {
+		return "Click a feature for its options. Only you see any of this";
+	}
+
+	@Override
+	int rowHeight() {
+		return 28;
+	}
+
+	@Override
+	int rowCount() {
+		return rows.size();
+	}
+
+	@Override
+	String emptyText() {
+		return "";
+	}
+
+	@Override
+	int toolbar() {
+		return 26;
+	}
+
+	private Area tabs() {
+		return new Area(area.x(), toolbarY(), area.width() - 6, 20);
+	}
+
+	private Area liveButton() {
+		return new Area(area.right() - 76, area.y() - 2, 70, 17);
+	}
+
+	@Override
+	void drawHeading(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		long now = Util.getMillis();
+		seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
+		lastFrame = now;
+		tabs(graphics, tabs(), TABS, tab, mouseX, mouseY);
+		button(graphics, liveButton(), live ? "Full view" : "Live view", !live, mouseX, mouseY);
+		// Fields that are scrolled away can't be clicked.
+		for (Input input : fields.values()) input.area = new Area(-1, -1, 0, 0);
+	}
+
+	@Override
+	boolean clickHeading(double x, double y) {
+		if (liveButton().contains(x, y)) {
+			live = !live;
+			Minecraft client = Minecraft.getInstance();
+			if (client.gui.screen() instanceof MainScreen screen) screen.layout();
+			return true;
+		}
+		int chosen = tabAt(tabs(), TABS.size(), x, y);
+		if (chosen < 0) return false;
+		tab = chosen;
+		toTop();
+		refresh();
+		return true;
+	}
+
+	private double knob(Object owner, boolean on) {
+		double value = Ui.approach(knobs.getOrDefault(owner, on ? 1.0 : 0.0), on ? 1 : 0, seconds, 16);
+		knobs.put(owner, value);
+		return value;
+	}
+
+	private static Area control(Area row) {
+		int width = Math.min(210, row.width() * 11 / 20);
+		return new Area(row.right() - 10 - width, row.y() + 5, width, 18);
+	}
+
+	private static Area bar(Area row) {
+		Area control = control(row);
+		return new Area(control.x(), control.y(), control.width() - 44, control.height());
+	}
+
+	private static Area strip(Area row) {
+		Area control = control(row);
+		return new Area(control.x() + 24, control.y(), control.width() - 24, control.height());
+	}
+
+	@Override
+	void drawRow(GuiGraphicsExtractor graphics, int index, Area row, boolean hovered, int mouseX, int mouseY) {
+		Row data = rows.get(index);
+		if (data.option == null) {
+			Feature feature = data.feature;
+			boolean open = feature.name.equals(opened);
+			Ui.surface(graphics, row.x(), row.y(), row.width(), row.height(), hovered);
+			if (open) Ui.border(graphics, row.x(), row.y(), row.width(), row.height(), 5, Ui.alpha(Ui.ACCENT, 0x90));
+			words(graphics, row, row.x() + 10, row.right() - 54, feature.name, feature.text);
+			if (!feature.options.isEmpty()) {
+				graphics.pose().pushMatrix();
+				graphics.pose().translate(row.right() - 41, row.y() + 14);
+				graphics.pose().rotate((float) (knob(feature.name + ">", open) * Math.PI));
+				Ui.icon(graphics, Icon.CHEVRON, -4, -4, 8, hovered ? Ui.TEXT : Ui.FAINT);
+				graphics.pose().popMatrix();
+			}
+			Ui.toggle(graphics, row.right() - 26, row.y() + 10, knob(feature.name, feature.get.getAsBoolean()));
+			return;
+		}
+		Area inner = new Area(row.x() + 12, row.y(), row.width() - 12, row.height());
+		// A line ties the options to their feature.
+		graphics.fill(row.x() + 4, row.y() - 4, row.x() + 5, row.bottom(), Ui.alpha(Ui.ACCENT, 0x70));
+		Area control = control(inner);
+		int middle = inner.y() + 11;
+		String name = switch (data.option) {
+			case Slider option -> option.name;
+			case Choice option -> option.name;
+			case Toggle option -> option.name;
+			case Hue option -> option.name;
+			case Words option -> option.name;
+			case Button option -> option.name.get();
+			case Outfit ignored -> "";
+		};
+		int right = data.option instanceof Toggle ? inner.right() - 36 : data.option instanceof Button ? inner.right() - 70 : control.x() - 6;
+		Ui.text(graphics, Type.BODY, Ui.trim(Type.BODY, name, right - inner.x()), inner.x(), middle, data.feature.get.getAsBoolean() ? Ui.TEXT : Ui.FAINT);
+		switch (data.option) {
+			case Slider option -> {
+				Area bar = bar(inner);
+				double value = option.get.getAsDouble();
+				double position = Math.clamp((value - option.min) / (option.max - option.min), 0, 1);
+				int y = bar.y() + bar.height() / 2;
+				int knob = bar.x() + (int) Math.round(position * bar.width());
+				Ui.bar(graphics, bar.x(), y - 1, bar.width(), 3, position);
+				Ui.round(graphics, knob - 4, y - 4, 8, 8, 4, dragged == option || bar.contains(mouseX, mouseY) ? 0xFFFFFFFF : 0xFFD9E6E4);
+				Ui.right(graphics, Type.SMALL, option.show.apply(value), control.right(), middle, Ui.ACCENT_TEXT);
+			}
+			case Choice option -> {
+				if (fits(option, control)) {
+					tabs(graphics, control, option.names, option.get.getAsInt(), mouseX, mouseY);
+				} else {
+					button(graphics, new Area(control.x(), control.y(), 18, 18), "<", false, mouseX, mouseY);
+					button(graphics, new Area(control.right() - 18, control.y(), 18, 18), ">", false, mouseX, mouseY);
+					Ui.center(graphics, Type.BODY, option.names.get(option.get.getAsInt()), control.x() + control.width() / 2, middle, Ui.ACCENT_TEXT);
+				}
+			}
+			case Toggle option -> Ui.toggle(graphics, inner.right() - 26, inner.y() + 10, knob(data.feature.name + "/" + option.name, option.get.getAsBoolean()));
+			case Hue option -> {
+				int color = option.get.getAsInt();
+				float[] hsb = Color.RGBtoHSB(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, null);
+				Ui.round(graphics, control.x(), control.y(), 18, 18, 5, 0xFF000000 | color);
+				Ui.border(graphics, control.x(), control.y(), 18, 18, 5, 0x50FFFFFF);
+				Area strip = strip(inner);
+				for (int i = 0; i < 6; i++) {
+					int from = strip.x() + strip.width() * i / 6;
+					int to = strip.x() + strip.width() * (i + 1) / 6;
+					Ui.gradient(graphics, from, strip.y() + 1, to - from, 6, 0xFF000000 | Color.HSBtoRGB(i / 6f, 0.85f, 1), 0xFF000000 | Color.HSBtoRGB((i + 1) / 6f, 0.85f, 1));
+				}
+				int half = strip.width() / 2;
+				int full = 0xFF000000 | Color.HSBtoRGB(hsb[0], 1, 1);
+				Ui.gradient(graphics, strip.x(), strip.y() + 11, half, 6, 0xFF000000, full);
+				Ui.gradient(graphics, strip.x() + half, strip.y() + 11, strip.width() - half, 6, full, 0xFFFFFFFF);
+				mark(graphics, strip.x() + Math.round(hsb[0] * strip.width()), strip.y() - 1);
+				mark(graphics, strip.x() + (int) Math.round(shade(hsb) * strip.width()), strip.y() + 9);
+			}
+			case Words option -> field(graphics, option, control, option.hint, option.get.get(), option.set, mouseX, mouseY);
+			case Outfit option -> {
+				Style.Outfit outfit = Outfits.get(style, option.index);
+				field(graphics, option, new Area(inner.x(), inner.y() + 5, wear(inner).x() - inner.x() - 6, 18), "Outfit " + (option.index + 1), outfit.name, value -> outfit.name = value, mouseX, mouseY);
+				boolean empty = Outfits.empty(style, option.index);
+				if (!empty) button(graphics, wear(inner), "Wear", true, mouseX, mouseY);
+				button(graphics, save(inner), sure == option.index ? "Replace?" : "Save", false, mouseX, mouseY);
+			}
+			case Button option -> button(graphics, new Area(inner.right() - 60, control.y(), 50, 18), option.label, false, mouseX, mouseY);
+		}
+	}
+
+	/** Small screens have no room for all words next to each other. */
+	private static boolean fits(Choice option, Area control) {
+		int room = control.width() / option.names.size() - 4;
+		return option.names.stream().allMatch(name -> Ui.width(Type.BODY, name) <= room);
+	}
+
+	private static void mark(GuiGraphicsExtractor graphics, int x, int y) {
+		Ui.round(graphics, x - 2, y, 4, 10, 2, 0xFF101014);
+		Ui.round(graphics, x - 1, y + 1, 2, 8, 1, 0xFFFFFFFF);
+	}
+
+	/** 0 is black, a half the pure color, 1 white. */
+	private static double shade(float[] hsb) {
+		return hsb[2] < 0.995f ? hsb[2] / 2 : 1 - hsb[1] / 2;
+	}
+
+	static int shaded(float hue, double shade) {
+		return (shade <= 0.5 ? Color.HSBtoRGB(hue, 1, (float) (shade * 2)) : Color.HSBtoRGB(hue, (float) (2 - shade * 2), 1)) & 0xFFFFFF;
+	}
+
+	@Override
+	boolean clickRow(int index, Area row, double x, double y) {
+		Row data = rows.get(index);
+		if (data.option == null) {
+			Feature feature = data.feature;
+			if (x > row.right() - 32 || feature.options.isEmpty()) {
+				feature.set.accept(!feature.get.getAsBoolean());
+				changed();
+			} else {
+				opened = feature.name.equals(opened) ? "" : feature.name;
+				refresh();
+			}
+			return true;
+		}
+		Area inner = new Area(row.x() + 12, row.y(), row.width() - 12, row.height());
+		switch (data.option) {
+			case Slider option -> {
+				Area bar = bar(inner);
+				if (x < bar.x() - 5 || x > bar.right() + 5) return false;
+				start(option, inner, x);
+			}
+			case Hue option -> {
+				Area strip = strip(inner);
+				if (x < strip.x() - 3 || x > strip.right() + 3) return false;
+				draggedShade = y > strip.y() + 9;
+				start(option, inner, x);
+			}
+			case Choice option -> {
+				Area control = control(inner);
+				int count = option.names.size();
+				int chosen = fits(option, control) ? tabAt(control, count, x, y) : !control.contains(x, y) ? -1
+						: Math.floorMod(option.get.getAsInt() + (x < control.x() + control.width() / 2 ? -1 : 1), count);
+				if (chosen < 0) return false;
+				option.set.accept(chosen);
+			}
+			case Toggle option -> option.set.accept(!option.get.getAsBoolean());
+			case Button option -> {
+				if (x < inner.right() - 60) return false;
+				option.run.run();
+			}
+			case Outfit option -> {
+				if (!clickOutfit(option.index, inner, x, y)) return false;
+			}
+			case Words ignored -> {
+				return false;
+			}
+		}
+		changed();
+		return true;
+	}
+
+	private void start(Option option, Area row, double x) {
+		dragged = option;
+		draggedRow = row;
+		drag(x);
+	}
+
+	@Override
+	boolean drag(double x) {
+		if (dragged instanceof Slider option) {
+			Area bar = bar(draggedRow);
+			double value = option.min + Math.clamp((x - bar.x()) / bar.width(), 0, 1) * (option.max - option.min);
+			option.set.accept((float) Math.clamp(Math.round(value / option.step) * option.step, option.min, option.max));
+		} else if (dragged instanceof Hue option) {
+			Area strip = strip(draggedRow);
+			double position = Math.clamp((x - strip.x()) / strip.width(), 0, 1);
+			int color = option.get.getAsInt();
+			float[] hsb = Color.RGBtoHSB(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, null);
+			if (draggedShade) {
+				// At the very ends the color itself would be forgotten.
+				option.set.accept(shaded(hsb[0], Math.clamp(position, 0.03, 0.98)));
+			} else {
+				float hue = (float) Math.min(position, 0.999);
+				boolean gray = hsb[1] < 0.1f || hsb[2] < 0.05f;
+				option.set.accept((gray ? Color.HSBtoRGB(hue, 0.8f, 1) : Color.HSBtoRGB(hue, hsb[1], hsb[2])) & 0xFFFFFF);
+			}
+		} else {
+			return false;
+		}
+		changed();
+		return true;
+	}
+
+	@Override
+	void release() {
+		dragged = null;
+	}
+}
