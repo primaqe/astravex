@@ -28,7 +28,9 @@ public final class MainScreen extends Screen {
 	public enum Part {
 		ITEMS("Items", Icon.ITEMS), CRAFTING("Crafting", Icon.CRAFT), MONEY("Money", Icon.MONEY), TRADES("Trades", Icon.TRADES), FLIPS("Craft flips", Icon.FLIPS), GOALS("Goals", Icon.GOALS),
 		READY("Ready check", Icon.READY), GHOSTS("Ghost runs", Icon.GHOST), LAB("Gear lab", Icon.LAB), BESTIARY("Bestiary", Icon.BESTIARY), SIZE("Player size", Icon.SIZE), CUSTOMIZE("Customize", Icon.CUSTOMIZE),
-		SETTINGS("Settings", Icon.SETTINGS);
+		SETTINGS("Settings", Icon.SETTINGS),
+		/** Only opens with its command and has no place in the menu. */
+		HELP("Commands", Icon.SEARCH);
 
 		final String title;
 		final Icon icon;
@@ -52,6 +54,7 @@ public final class MainScreen extends Screen {
 		return Stream.of(Part.values()).filter(part -> switch (part) {
 			case FLIPS -> goals.flips;
 			case GOALS -> goals.collections || goals.skills || goals.accessories || goals.museum;
+			case HELP -> false;
 			default -> true;
 		}).toList();
 	}
@@ -74,6 +77,7 @@ public final class MainScreen extends Screen {
 		this.watcher = watcher;
 		this.query = query;
 		if (part != null) last = part;
+		else if (last == Part.HELP) last = Part.ITEMS;
 	}
 
 	@Override
@@ -99,7 +103,7 @@ public final class MainScreen extends Screen {
 	}
 
 	void open(Part part) {
-		if (!parts().contains(part)) part = Part.CUSTOMIZE;
+		if (part != Part.HELP && !parts().contains(part)) part = Part.CUSTOMIZE;
 		last = part;
 		page = switch (part) {
 			case ITEMS -> new ItemsPage(main, mod, query);
@@ -113,6 +117,7 @@ public final class MainScreen extends Screen {
 			case LAB -> new LabPage(main, mod, watcher);
 			case BESTIARY -> new BestiaryPage(main, mod);
 			case SIZE -> new SizePage(main, mod);
+			case HELP -> new HelpPage(main);
 			case CUSTOMIZE -> new CustomizePage(main, mod);
 			case SETTINGS -> new SettingsPage(main, mod, watcher.updater());
 		};
@@ -176,9 +181,11 @@ public final class MainScreen extends Screen {
 		Ui.text(graphics, Type.TITLE, "Astra", nav.x() + 29, nav.y() + 9, Ui.TEXT);
 		Ui.text(graphics, Type.TITLE, "vex", nav.x() + 29 + Ui.width(Type.TITLE, "Astra"), nav.y() + 9, Ui.ACCENT_TEXT);
 
-		int target = navRow(last).y();
-		marker = marker < 0 ? target : Ui.approach(marker, target, seconds, 18);
-		Ui.round(graphics, nav.x() + 6, (int) Math.round(marker), nav.width() - 12, navRow - 2, 4, Ui.alpha(last.icon.color, 0x38));
+		if (last != Part.HELP) {
+			int target = navRow(last).y();
+			marker = marker < 0 ? target : Ui.approach(marker, target, seconds, 18);
+			Ui.round(graphics, nav.x() + 6, (int) Math.round(marker), nav.width() - 12, navRow - 2, 4, Ui.alpha(last.icon.color, 0x38));
+		}
 		for (Part part : parts()) {
 			Area row = navRow(part);
 			boolean over = row.contains(mouseX, mouseY);

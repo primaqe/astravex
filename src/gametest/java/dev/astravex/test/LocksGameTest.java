@@ -264,6 +264,23 @@ public class LocksGameTest implements FabricClientGameTest {
 				context.setScreen(() -> null);
 			}
 
+			// ---- the list of commands is complete, and a click runs one
+			for (var node : net.fabricmc.fabric.api.client.command.v2.ClientCommands.getActiveDispatcher().getRoot().getChild("av").getChildren()) {
+				expect(dev.astravex.ui.HelpPage.COMMANDS.stream().anyMatch(entry -> entry.name().equals(node.getName())), "/av " + node.getName() + " is missing in the help");
+			}
+			command(context, "/av help");
+			context.waitForScreen(MainScreen.class);
+			context.waitTicks(8);
+			shot(context, "k-help");
+			context.getInput().setCursorPos(600, 300);
+			context.getInput().scroll(-30);
+			context.waitTicks(5);
+			shot(context, "k-help-end");
+			click(context, 600, 432);
+			context.waitTicks(8);
+			shot(context, "k-help-clicked");
+			context.setScreen(() -> null);
+
 			// ---- everything off
 			style(context, style -> {
 				style.locks.on = style.buffs.on = style.mana.on = false;

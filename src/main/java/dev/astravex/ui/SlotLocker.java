@@ -84,7 +84,7 @@ public final class SlotLocker {
 		pairing = style().binding && index >= 9 ? index : NONE;
 		Extras.mod().changed();
 		if (style().sound > 0) {
-			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, locked ? 0.943f : 0.1f, style().sound));
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, locked ? 1.0f : 0.5f, style().sound));
 		}
 		return true;
 	}
@@ -166,8 +166,9 @@ public final class SlotLocker {
 			if (!slot.isActive() || !own(slot)) continue;
 			int index = slot.getContainerSlot();
 			if (locks.locked(index)) {
-				Ui.round(graphics, slot.x, slot.y, 16, 16, 3, 0x70000000);
-				Ui.icon(graphics, Icon.LOCK, slot.x + 3, slot.y + 3, 10, 0xD0FFFFFF);
+				// The shadow keeps it readable on bright items.
+				Ui.icon(graphics, Icon.LOCK, slot.x, slot.y, 7, 0xC0000000);
+				Ui.icon(graphics, Icon.LOCK, slot.x, slot.y, 6, 0xFFFFFFFF);
 			} else if (style().binding && locks.bound(index) != NONE && index >= 9) {
 				mark(graphics, slot);
 			} else if (start != null && index < 9) {

@@ -17,7 +17,7 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 | Bestiary | Lists the tiers you are closest to and counts your kills on from there | `/av bestiary` |
 | Customize | Looks, interface, fight and world features, each with its own switch (see below) | `/av customize` |
 
-`/av` or `/astravex` opens the menu. Keys can be set in Options > Controls.
+`/av` or `/astravex` opens the menu, `/av help` lists every command. Keys can be set in Options > Controls.
 
 ## Customize
 
