@@ -39,7 +39,7 @@ public final class WheelScreen extends Screen {
 
 	public static WheelScreen places(KeyMapping key) {
 		return new WheelScreen(key, "Quick wheel", Extras.style().wheel.entries.stream().filter(entry -> !entry.name().isBlank() && !entry.command().isBlank())
-				.map(entry -> new Entry(entry.name(), () -> MainScreen.run(entry.command().strip().replaceFirst("^/", "")))).toList(), "Your wheel is empty, fill it with /av customize");
+				.map(entry -> new Entry(entry.name(), () -> MainScreen.run(entry.command().strip().replaceFirst("^/", "")))).toList(), "Your wheel is empty, fill it with /avx customize");
 	}
 
 	public static WheelScreen emotes(KeyMapping key) {

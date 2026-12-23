@@ -86,7 +86,7 @@ public class CustomizeGameTest implements FabricClientGameTest {
 			style(context, style -> style.hand.on = style.swing.on = true);
 
 			// ---- the page: open a feature, drag its slider, change to the live view
-			command(context, "/av customize");
+			command(context, "/avx customize");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "c-looks");
@@ -243,7 +243,7 @@ public class CustomizeGameTest implements FabricClientGameTest {
 			shot(context, "c-saver");
 
 			// ---- the other tabs, themes and a large interface
-			command(context, "/av customize");
+			command(context, "/avx customize");
 			context.waitForScreen(MainScreen.class);
 			click(context, 80 * 2, 60);
 			context.waitTicks(2);
@@ -261,13 +261,13 @@ public class CustomizeGameTest implements FabricClientGameTest {
 			shot(context, "c-theme-blur");
 			context.setScreen(() -> null);
 			style(context, style -> style.theme.background = 1);
-			command(context, "/av settings");
+			command(context, "/avx settings");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(4);
 			shot(context, "c-settings-dark");
 			context.setScreen(() -> null);
 			scale(context, 3);
-			command(context, "/av customize");
+			command(context, "/avx customize");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "c-large-gui");

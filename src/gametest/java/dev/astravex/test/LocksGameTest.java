@@ -252,7 +252,7 @@ public class LocksGameTest implements FabricClientGameTest {
 			expect(context.computeOnClient(client -> Extras.mod().profile().collections.size() == 2 && Extras.mod().profile().skills.size() == 4 && Extras.mod().profile().museum.contains("ASPECT_OF_THE_END") && !Extras.mod().profile().museum.contains("HYPERION")),
 					context.computeOnClient(client -> Extras.mod().profile().collections + " " + Extras.mod().profile().skills.keySet() + " " + Extras.mod().profile().museum));
 			for (String page : List.of("flips", "collections", "skills", "accessories", "museum")) {
-				command(context, "/av " + page);
+				command(context, "/avx " + page);
 				context.waitForScreen(MainScreen.class);
 				context.waitTicks(12);
 				shot(context, "k-page-" + page);
@@ -265,10 +265,12 @@ public class LocksGameTest implements FabricClientGameTest {
 			}
 
 			// ---- the list of commands is complete, and a click runs one
-			for (var node : net.fabricmc.fabric.api.client.command.v2.ClientCommands.getActiveDispatcher().getRoot().getChild("av").getChildren()) {
-				expect(dev.astravex.ui.HelpPage.COMMANDS.stream().anyMatch(entry -> entry.name().equals(node.getName())), "/av " + node.getName() + " is missing in the help");
+			for (var node : net.fabricmc.fabric.api.client.command.v2.ClientCommands.getActiveDispatcher().getRoot().getChild("avx").getChildren()) {
+				expect(dev.astravex.ui.HelpPage.COMMANDS.stream().anyMatch(entry -> entry.name().equals(node.getName())), "/avx " + node.getName() + " is missing in the help");
 			}
-			command(context, "/av help");
+			// Hypixel opens the anvil with this one.
+			expect(net.fabricmc.fabric.api.client.command.v2.ClientCommands.getActiveDispatcher().getRoot().getChild("av") == null, "/av is taken");
+			command(context, "/avx help");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(8);
 			shot(context, "k-help");
@@ -288,7 +290,7 @@ public class LocksGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 			shot(context, "k-off");
-			command(context, "/av");
+			command(context, "/avx");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "k-off-menu");

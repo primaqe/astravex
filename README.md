@@ -4,20 +4,20 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 
 | Part | What it does | Command |
 |---|---|---|
-| Items | Searches every storage you have opened, opens it on a click and lights up the slot. Leads you to chests on your island | `/av find <item>` |
-| Crafting | Breaks an item down into everything it needs, uses what you own and picks the cheaper of buying and crafting | `/av crafting` |
-| Money | Measures your own coins per hour for each activity, costs included, and ranks them | `/av money` |
-| Trades | Follows what you bought and sold, and tells you when an item reaches your price | `/av trades` |
-| Craft flips | Lists what sells for more than its parts cost, after tax and only with parts you can really get | `/av flips` |
-| Goals | Time to the next collection tier and to the skill level you choose, the cheapest missing magical power, and the museum donations with the most XP for your coins | `/av collections`, `/av skills`, `/av accessories`, `/av museum` |
-| Ready check | Compares your gear, pet, God Potion, arrows and free slots with your saved setup when a fight begins | `/av ready` |
-| Ghost runs | Times a route from start to finish and shows a ghost of your best run | `/av ghosts`, `/av finish` |
-| Player size | Makes your own player model wider, taller or deeper (0.1x to 5x). Only you see it; hitbox and reach stay normal | `/av size` |
-| Gear lab | Compares two setups by the damage you really dealt, and says when the difference may be luck | `/av lab` |
-| Bestiary | Lists the tiers you are closest to and counts your kills on from there | `/av bestiary` |
-| Customize | Looks, interface, fight and world features, each with its own switch (see below) | `/av customize` |
+| Items | Searches every storage you have opened, opens it on a click and lights up the slot. Leads you to chests on your island | `/avx find <item>` |
+| Crafting | Breaks an item down into everything it needs, uses what you own and picks the cheaper of buying and crafting | `/avx crafting` |
+| Money | Measures your own coins per hour for each activity, costs included, and ranks them | `/avx money` |
+| Trades | Follows what you bought and sold, and tells you when an item reaches your price | `/avx trades` |
+| Craft flips | Lists what sells for more than its parts cost, after tax and only with parts you can really get | `/avx flips` |
+| Goals | Time to the next collection tier and to the skill level you choose, the cheapest missing magical power, and the museum donations with the most XP for your coins | `/avx collections`, `/avx skills`, `/avx accessories`, `/avx museum` |
+| Ready check | Compares your gear, pet, God Potion, arrows and free slots with your saved setup when a fight begins | `/avx ready` |
+| Ghost runs | Times a route from start to finish and shows a ghost of your best run | `/avx ghosts`, `/avx finish` |
+| Player size | Makes your own player model wider, taller or deeper (0.1x to 5x). Only you see it; hitbox and reach stay normal | `/avx size` |
+| Gear lab | Compares two setups by the damage you really dealt, and says when the difference may be luck | `/avx lab` |
+| Bestiary | Lists the tiers you are closest to and counts your kills on from there | `/avx bestiary` |
+| Customize | Looks, interface, fight and world features, each with its own switch (see below) | `/avx customize` |
 
-`/av` or `/astravex` opens the menu, `/av help` lists every command. Keys can be set in Options > Controls.
+`/avx` or `/astravex` opens the menu, `/avx help` lists every command. Keys can be set in Options > Controls.
 
 ## Customize
 
@@ -38,7 +38,7 @@ Off at first: trails, hit feedback, capes and wings, hats, glint, shoulder buddy
 
 **Your own cape or wings:** put a PNG, JPG or GIF (capes only) into `config/astravex/pictures` (there is a button for the folder) and choose it under `Cape and wings`. A cape is 10 wide and 16 high; for wings, draw the right one with the shoulder at the left edge.
 **Slot lock:** open your inventory and press L over a slot to lock it. Hold L and move to the hotbar to bind the two: a shift-click then swaps them. L does nothing outside the inventory, but locked slots stay protected everywhere, also from dropping. In dungeons the drop key stays free, as it uses your class ability there.
-**Outfits:** six places for everything on the Looks tab and your player size. `/av outfit <1-6>` puts one on.
+**Outfits:** six places for everything on the Looks tab and your player size. `/avx outfit <1-6>` puts one on.
 
 ## Updates
 

@@ -133,7 +133,7 @@ public class HatsGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			shot(context, "h-glint-off");
 			for (int i = 0; i < 3; i++) {
-				command(context, "/av customize");
+				command(context, "/avx customize");
 				context.waitForScreen(MainScreen.class);
 				context.getInput().setCursorPos(800, 500);
 				context.getInput().scroll(-15 * i);
@@ -144,7 +144,7 @@ public class HatsGameTest implements FabricClientGameTest {
 			// The new options opened, on every tab that has some.
 			int[][] rows = {{477, 0}, {477, 1}, {602, 1}, {602, 2}};
 			for (int i = 0; i < rows.length; i++) {
-				command(context, "/av customize");
+				command(context, "/avx customize");
 				context.waitForScreen(MainScreen.class);
 				context.waitTicks(3);
 				click(context, rows[i][0], 128);

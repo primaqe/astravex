@@ -134,7 +134,7 @@ public final class AstravexClient implements ClientModInitializer {
 			SlotLocker.tick(client.player);
 			Extras.tick(client);
 			updater.tick(mod.settings().updates, System.currentTimeMillis());
-			if (updater.pollNews()) Hud.notice("Astravex " + updater.offered() + " is here", List.of("Open /av settings and click Update"), true, mod.settings().sounds);
+			if (updater.pollNews()) Hud.notice("Astravex " + updater.offered() + " is here", List.of("Open /avx settings and click Update"), true, mod.settings().sounds);
 			if (mod.skyBlock.on()) {
 				mod.market.tick(mod.settings().livePrices, System.currentTimeMillis(), error -> Astravex.LOGGER.warn("Could not download market prices: {}", error.toString()));
 				if (mod.market.pollFresh()) watcher.onMarket();
@@ -155,7 +155,7 @@ public final class AstravexClient implements ClientModInitializer {
 		});
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
 			dispatcher.register(command("astravex"));
-			dispatcher.register(command("av"));
+			dispatcher.register(command("avx"));
 		});
 		Astravex.LOGGER.info("Loaded {} items and {} recipes", mod.catalog.items().size(), mod.planner.recipeCount());
 	}
@@ -204,7 +204,7 @@ public final class AstravexClient implements ClientModInitializer {
 						mod.changed();
 						return 1;
 					}
-					context.getSource().sendError(Component.literal("There is no saved outfit with this number, or outfits are switched off. See /av customize"));
+					context.getSource().sendError(Component.literal("There is no saved outfit with this number, or outfits are switched off. See /avx customize"));
 					return 0;
 				})))
 				.then(page("flips", MainScreen.Part.FLIPS, 0)).then(page("collections", MainScreen.Part.GOALS, 0)).then(page("skills", MainScreen.Part.GOALS, 1))
@@ -214,7 +214,7 @@ public final class AstravexClient implements ClientModInitializer {
 						.executes(context -> open(MainScreen.Part.ITEMS, StringArgumentType.getString(context, "item")))))
 				.then(ClientCommands.literal("finish").executes(context -> {
 					if (MainScreen.finishRoute(mod)) return 1;
-					context.getSource().sendError(Component.literal("No route on this island is waiting for its finish. Create one with /av ghosts"));
+					context.getSource().sendError(Component.literal("No route on this island is waiting for its finish. Create one with /avx ghosts"));
 					return 0;
 				}));
 	}

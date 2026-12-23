@@ -9,10 +9,10 @@ import java.util.List;
 
 /** Every command with a few words about it. */
 public final class HelpPage extends Page {
-	/** @param name what follows "/av " @param value what has to be written behind it, or an empty text */
+	/** @param name what follows "/avx " @param value what has to be written behind it, or an empty text */
 	public record Entry(String name, String value, String text) {
 		private String command() {
-			return ("/av " + name + " " + value).strip();
+			return ("/avx " + name + " " + value).strip();
 		}
 	}
 
@@ -58,7 +58,7 @@ public final class HelpPage extends Page {
 
 	@Override
 	String subtitle() {
-		return "Click one to use it. /astravex works like /av";
+		return "Click one to use it. /astravex works like /avx";
 	}
 
 	@Override
@@ -89,7 +89,7 @@ public final class HelpPage extends Page {
 	boolean clickRow(int index, Area row, double x, double y) {
 		Entry entry = COMMANDS.get(index);
 		if (entry.value.isEmpty()) MainScreen.run(entry.command().substring(1));
-		else Minecraft.getInstance().gui.setScreen(new ChatScreen("/av " + entry.name + " ", false));
+		else Minecraft.getInstance().gui.setScreen(new ChatScreen("/avx " + entry.name + " ", false));
 		return true;
 	}
 }

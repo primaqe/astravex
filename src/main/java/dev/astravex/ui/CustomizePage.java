@@ -258,13 +258,13 @@ final class CustomizePage extends Page {
 						slider("Protect after switching", 0, 500, 25, () -> locks.swapDelay, value -> locks.swapDelay = value, "%.0f ms"),
 						slider("Volume", 0, 1, 0.05, () -> locks.sound, value -> locks.sound = value, "%.2f"),
 						new Button(() -> mod.locks().count() + " slots locked or bound", "Reset", () -> mod.locks().reset()))),
-				new Feature("Craft flips", "What sells for more than its parts cost, see /av flips", () -> goals.flips, on -> goals.flips = on, List.of()),
-				new Feature("Collection tracker", "Time to the next tier, see /av collections", () -> goals.collections, on -> goals.collections = on, List.of(
+				new Feature("Craft flips", "What sells for more than its parts cost, see /avx flips", () -> goals.flips, on -> goals.flips = on, List.of()),
+				new Feature("Collection tracker", "Time to the next tier, see /avx collections", () -> goals.collections, on -> goals.collections = on, List.of(
 						new Toggle("Card on the screen", () -> goals.collectionCard, on -> goals.collectionCard = on))),
-				new Feature("Skill goals", "Time to the level you want, see /av skills", () -> goals.skills, on -> goals.skills = on, List.of(
+				new Feature("Skill goals", "Time to the level you want, see /avx skills", () -> goals.skills, on -> goals.skills = on, List.of(
 						new Toggle("Card on the screen", () -> goals.skillCard, on -> goals.skillCard = on))),
-				new Feature("Accessory helper", "The cheapest magical power, see /av accessories", () -> goals.accessories, on -> goals.accessories = on, List.of()),
-				new Feature("Museum helper", "Most XP for your coins, see /av museum", () -> goals.museum, on -> goals.museum = on, List.of()),
+				new Feature("Accessory helper", "The cheapest magical power, see /avx accessories", () -> goals.accessories, on -> goals.accessories = on, List.of()),
+				new Feature("Museum helper", "Most XP for your coins, see /avx museum", () -> goals.museum, on -> goals.museum = on, List.of()),
 				new Feature("Scoreboard and player list", "A cleaner look with only the lines you want", () -> board.on, on -> board.on = on, List.of(
 						new Toggle("Player list (Tab) too", () -> board.tab, on -> board.tab = on),
 						new Toggle("Date and server", () -> board.date, on -> board.date = on),
@@ -287,7 +287,7 @@ final class CustomizePage extends Page {
 						new Toggle("Finished forge items", () -> island.forge, on -> island.forge = on),
 						new Toggle("Party invites", () -> island.invites, on -> island.invites = on))),
 				new Feature("Pet XP card", "Time and candy to the next level. Needs the pet in Hypixel's player list", () -> style.petCard.on, on -> style.petCard.on = on, List.of()),
-				new Feature("Bestiary tracker", "Counts your kills to the next tier, see /av bestiary", () -> style.bestiary.on, on -> style.bestiary.on = on, List.of(
+				new Feature("Bestiary tracker", "Counts your kills to the next tier, see /avx bestiary", () -> style.bestiary.on, on -> style.bestiary.on = on, List.of(
 						new Toggle("Card on the screen", () -> style.bestiary.card, on -> style.bestiary.card = on))));
 	}
 

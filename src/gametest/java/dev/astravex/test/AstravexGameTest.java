@@ -52,7 +52,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.runOnClient(client -> client.player.closeContainer());
 			context.waitTicks(3);
 
-			command(context, "/av find diamond");
+			command(context, "/avx find diamond");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(20);
 			shot(context, "items");
@@ -77,7 +77,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			run(game, "item replace entity @a hotbar.0 with iron_sword[custom_name=\"Hyperion\",custom_data={" + BLADE + "}]");
 			tellraw(game, "§aYou summoned your §r§6Golden Dragon§r§a!");
 			context.waitTicks(25);
-			command(context, "/av ready");
+			command(context, "/avx ready");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(10);
 			click(context, 1118, 135);
@@ -106,7 +106,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			run(game, "give @a diamond[custom_name=\"Enchanted Diamond\",custom_data={id:\"ENCHANTED_DIAMOND\"}] 64");
 			context.waitTicks(30);
 			run(game, "scoreboard players reset " + quoted(" ⏣ The Catacombs (F7)") + " sb");
-			command(context, "/av money");
+			command(context, "/avx money");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(10);
 			context.getInput().setCursorPos(600, 130);
@@ -123,7 +123,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			tellraw(game, "[Bazaar] Sold 40x Enchanted Diamond for 60,000 coins!");
 			context.waitTicks(15);
 			shot(context, "sold");
-			command(context, "/av trades");
+			command(context, "/avx trades");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(10);
 			shot(context, "trades");
@@ -143,13 +143,13 @@ public class AstravexGameTest implements FabricClientGameTest {
 			tab(context, "Area: Hub");
 			run(game, "tp @a 20.5 -60 0.5 0 0");
 			context.waitTicks(30);
-			command(context, "/av ghosts");
+			command(context, "/avx ghosts");
 			context.waitForScreen(MainScreen.class);
 			context.getInput().typeChars("Hub sprint");
 			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 			run(game, "tp @a 20.5 -60 14.5 0 0");
 			context.waitTicks(10);
-			command(context, "/av finish");
+			command(context, "/avx finish");
 			context.waitTicks(5);
 			for (int i = 0; i < 2; i++) {
 				run(game, "tp @a 20.5 -60 0.5 0 0");
@@ -164,7 +164,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 				context.waitTicks(5);
 			}
 			shot(context, "ghost-result");
-			command(context, "/av ghosts");
+			command(context, "/avx ghosts");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "ghosts");
@@ -172,7 +172,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			if (shared().getAsJsonArray("courses").get(0).getAsJsonObject().get("runs").getAsInt() != 2) throw new AssertionError("runs were not counted: " + shared().get("courses").toString().substring(0, 200));
 
 			// ---- gear lab: damage numbers appear while recording A
-			command(context, "/av lab");
+			command(context, "/avx lab");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			click(context, 1139, 144);
@@ -181,7 +181,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 				context.waitTicks(4);
 			}
 			shot(context, "recording");
-			command(context, "/av lab");
+			command(context, "/avx lab");
 			context.waitForScreen(MainScreen.class);
 			click(context, 1139, 144);
 			context.waitTicks(3);
@@ -190,7 +190,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			if (shared().getAsJsonObject("labA").getAsJsonArray("hits").size() != 12) throw new AssertionError("hits: " + shared().get("labA"));
 
 			// ---- player size: a slider dragged to the right end, seen in the menu, the world and the inventory
-			command(context, "/av size");
+			command(context, "/avx size");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "size");
@@ -209,7 +209,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			shot(context, "size-inventory");
 			context.setScreen(() -> null);
-			command(context, "/av size");
+			command(context, "/avx size");
 			context.waitForScreen(MainScreen.class);
 			click(context, 780, 424);
 			context.waitTicks(2);
@@ -224,7 +224,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.getInput().pressKey(options -> options.keyTogglePerspective);
 
 			// ---- the rest of the menu, and other sizes
-			command(context, "/av crafting");
+			command(context, "/avx crafting");
 			context.waitForScreen(MainScreen.class);
 			context.getInput().typeChars("hyperion");
 			context.waitTicks(5);
@@ -236,14 +236,14 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			shot(context, "shopping");
 			context.setScreen(() -> null);
-			command(context, "/av settings");
+			command(context, "/avx settings");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "settings");
 			context.setScreen(() -> null);
 			context.getInput().resizeWindow(2560, 1440);
 			scale(context, 3);
-			command(context, "/av find diamond");
+			command(context, "/avx find diamond");
 			context.waitForScreen(MainScreen.class);
 			context.getInput().setCursorPos(5, 5);
 			context.waitTicks(20);
@@ -253,7 +253,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			shot(context, "large-gui-scale");
 			context.setScreen(() -> null);
-			command(context, "/av size");
+			command(context, "/avx size");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "size-large-gui");
@@ -261,7 +261,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			tellraw(game, "§aYou are playing on profile: §eBanana");
 			context.waitTicks(5);
-			command(context, "/av find hyperion");
+			command(context, "/avx find hyperion");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "other-profile");

@@ -134,7 +134,7 @@ public class LooksGameTest implements FabricClientGameTest {
 			shot(context, "l-inspect-end");
 
 			// ---- outfits: save, change, put on again
-			command(context, "/av customize");
+			command(context, "/avx customize");
 			context.waitForScreen(MainScreen.class);
 			context.getInput().setCursorPos(800, 500);
 			context.getInput().scroll(-30);
@@ -149,7 +149,7 @@ public class LooksGameTest implements FabricClientGameTest {
 				settings.style.cape.wings = "None";
 				settings.sizeY = 1;
 			});
-			command(context, "/av outfit 2");
+			command(context, "/avx outfit 2");
 			context.waitTicks(5);
 			expect(context.computeOnClient(client -> Extras.style().cape.wings.equals("Dragon") && Extras.mod().settings().sizeY == 1.5f), "outfit");
 			context.runOnClient(client -> Extras.mod().settings().sizeY = 1);

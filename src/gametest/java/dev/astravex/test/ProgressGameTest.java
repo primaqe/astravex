@@ -83,7 +83,7 @@ public class ProgressGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			run(game, "setblock 0 -60 2 air");
 			run(game, "kill @e[type=item]");
-			command(context, "/av bestiary");
+			command(context, "/avx bestiary");
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "p-bestiary");

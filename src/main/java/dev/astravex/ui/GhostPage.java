@@ -88,7 +88,7 @@ final class GhostPage extends Page {
 		mod.changed();
 		name.text = "";
 		Minecraft.getInstance().gui.setScreen(null);
-		Hud.notice(course.name, List.of("The start is here. Go to the finish and type /av finish"), true, false);
+		Hud.notice(course.name, List.of("The start is here. Go to the finish and type /avx finish"), true, false);
 	}
 
 	/** Also reachable as a command, to set the finish without opening the menu. @return whether there was a route without one */
