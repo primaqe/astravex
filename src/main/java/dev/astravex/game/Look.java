@@ -35,6 +35,27 @@ public record Look(String item, String model, String skin, int color, boolean gl
 		return new Look(item, model == null || model.toString().equals(item) ? null : model.toString(), skin, color == null ? -1 : color.rgb(), stack.hasFoil());
 	}
 
+	private static final Map<String, String> TEXTURES = new HashMap<>();
+
+	/** @return which picture a head wears, or an empty text */
+	public static String texture(ItemStack head) {
+		ResolvableProfile profile = head.get(DataComponents.PROFILE);
+		if (profile == null) return "";
+		for (Property property : profile.partialProfile().properties().get("textures")) {
+			if (TEXTURES.size() > 2000) TEXTURES.clear();
+			return TEXTURES.computeIfAbsent(property.value(), value -> {
+				try {
+					String text = new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
+					int start = text.indexOf("/texture/") + 9;
+					return start < 9 || text.indexOf('"', start) < 0 ? "" : text.substring(start, text.indexOf('"', start));
+				} catch (IllegalArgumentException e) {
+					return "";
+				}
+			});
+		}
+		return "";
+	}
+
 	public ItemStack stack() {
 		// Hypixel's own item models only exist while its server resource pack is loaded.
 		boolean pack = net.minecraft.client.Minecraft.getInstance().getResourceManager().getNamespaces().contains("hypixel_skyblock");

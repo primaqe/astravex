@@ -42,6 +42,9 @@ public final class Outfits {
 		outfit.trail = copy(style.trail, Style.Trail.class);
 		outfit.pet = copy(style.pet, Style.Pet.class);
 		outfit.cape = copy(style.cape, Style.Cape.class);
+		outfit.hat = copy(style.hat, Style.Hat.class);
+		outfit.glint = copy(style.glint, Style.Glint.class);
+		outfit.buddy = copy(style.buddy, Style.Buddy.class);
 		outfit.sizeX = settings.sizeX;
 		outfit.sizeY = settings.sizeY;
 		outfit.sizeZ = settings.sizeZ;
@@ -59,6 +62,10 @@ public final class Outfits {
 		style.trail = copy(outfit.trail, Style.Trail.class);
 		style.pet = copy(outfit.pet, Style.Pet.class);
 		style.cape = copy(outfit.cape, Style.Cape.class);
+		// Outfits from older versions don't have these.
+		style.hat = outfit.hat == null ? new Style.Hat() : copy(outfit.hat, Style.Hat.class);
+		style.glint = outfit.glint == null ? new Style.Glint() : copy(outfit.glint, Style.Glint.class);
+		style.buddy = outfit.buddy == null ? new Style.Buddy() : copy(outfit.buddy, Style.Buddy.class);
 		settings.sizeX = outfit.sizeX;
 		settings.sizeY = outfit.sizeY;
 		settings.sizeZ = outfit.sizeZ;

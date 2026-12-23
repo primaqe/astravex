@@ -3,6 +3,7 @@
 	"key.astravex.find": "Find an item",
 	"key.astravex.wheel": "Quick wheel (hold)",
 	"key.astravex.emotes": "Emotes (hold)",
+	"key.astravex.lock": "Lock or bind a slot (in the inventory)",
 	"key.astravex.inspect": "Look at the held item (hold)",
 	"key.category.astravex.main": "Astravex"
 }

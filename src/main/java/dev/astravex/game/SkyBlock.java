@@ -32,6 +32,9 @@ public final class SkyBlock {
 	private double purse = -1;
 	private List<String> forges = List.of();
 	private List<String> petLines = List.of();
+	private List<String> list = List.of();
+	private List<String> listEffects = List.of();
+	private List<String> footerEffects = List.of();
 	private int ticks;
 
 	/** Call every tick. */
@@ -74,12 +77,19 @@ public final class SkyBlock {
 	}
 
 	void readTabList(List<String> lines) {
+		list = List.copyOf(lines);
+		listEffects = List.of();
 		for (int i = 0; i < lines.size(); i++) {
 			String line = lines.get(i);
 			Matcher matcher = AREA.matcher(line);
 			if (matcher.matches()) area = matcher.group(1);
 			matcher = PROFILE.matcher(line);
 			if (matcher.matches()) profile = matcher.group(1);
+			if (line.startsWith("Active Effects:")) {
+				int end = i + 1;
+				while (end < lines.size() && !lines.get(end).isBlank() && !lines.get(end).endsWith(":")) end++;
+				listEffects = List.copyOf(lines.subList(i + 1, end));
+			}
 			if (line.equals("Forges:")) {
 				int end = i + 1;
 				while (end < lines.size() && lines.get(end).matches("\\d\\) .+")) end++;
@@ -94,6 +104,7 @@ public final class SkyBlock {
 	}
 
 	void readFooter(String footer) {
+		footerEffects = List.of(footer.split("\n"));
 		if (footer.contains("God Potion active")) {
 			potion = true;
 		} else if (footer.contains("No effects active") || footer.contains("Active Effects")) {
@@ -145,6 +156,18 @@ public final class SkyBlock {
 	/** Name and experience of the pet as the player list shows them. */
 	public List<String> petLines() {
 		return petLines;
+	}
+
+	/** Everything the player list says, from top to bottom. */
+	public List<String> list() {
+		return list;
+	}
+
+	/** All lines that may be about running effects. */
+	public List<String> effects() {
+		List<String> lines = new ArrayList<>(listEffects);
+		lines.addAll(footerEffects);
+		return lines;
 	}
 
 	/** Whether a God Potion is active; null if unknown. */

@@ -1,14 +1,20 @@
 package dev.astravex;
 
+import dev.astravex.feature.Accessories;
+import dev.astravex.feature.Collections;
 import dev.astravex.feature.CraftPlanner;
 import dev.astravex.feature.GhostRuns;
 import dev.astravex.feature.ItemIndex;
 import dev.astravex.feature.MoneyCoach;
+import dev.astravex.feature.Museum;
+import dev.astravex.feature.Skills;
+import dev.astravex.feature.SlotLocks;
 import dev.astravex.feature.Trades;
 import dev.astravex.game.Catalog;
 import dev.astravex.game.JsonFile;
 import dev.astravex.game.Market;
 import dev.astravex.game.SkyBlock;
+import dev.astravex.game.Tables;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,6 +30,8 @@ public final class Astravex {
 	public final Catalog catalog;
 	public final Market market;
 	public final CraftPlanner planner;
+	public final Tables tables;
+	public final Accessories accessories;
 	public final SkyBlock skyBlock = new SkyBlock();
 	public final GhostRuns ghosts = new GhostRuns();
 	public final SharedData shared;
@@ -34,9 +42,16 @@ public final class Astravex {
 	private ItemIndex index;
 	private MoneyCoach coach;
 	private Trades trades;
+	private SlotLocks locks;
+	private SlotLocks riftLocks;
+	private Collections collections;
+	private Skills skills;
+	private Museum museum;
 	private boolean dirty;
 
-	Astravex(Catalog catalog, Market market, Map<String, List<CraftPlanner.Recipe>> recipes, Path folder) throws IOException {
+	Astravex(Catalog catalog, Market market, Map<String, List<CraftPlanner.Recipe>> recipes, Tables tables, Path folder) throws IOException {
+		this.tables = tables;
+		this.accessories = new Accessories(tables);
 		this.catalog = catalog;
 		this.market = market;
 		this.planner = new CraftPlanner(recipes, market);
@@ -52,6 +67,11 @@ public final class Astravex {
 		index = new ItemIndex(data.places);
 		coach = new MoneyCoach(data.sessions);
 		trades = new Trades(data.lots, data.sales);
+		locks = new SlotLocks(data.slots);
+		riftLocks = new SlotLocks(data.riftSlots);
+		collections = new Collections(tables, data.collections);
+		skills = new Skills(tables, data.skills, data.skillGoals);
+		museum = new Museum(tables, data.museum);
 	}
 
 	private JsonFile<ProfileData> file(String name) {
@@ -89,6 +109,23 @@ public final class Astravex {
 
 	public Trades trades() {
 		return trades;
+	}
+
+	public Collections collections() {
+		return collections;
+	}
+
+	public Skills skills() {
+		return skills;
+	}
+
+	public Museum museum() {
+		return museum;
+	}
+
+	/** The locked slots of the inventory the player has right now. */
+	public SlotLocks locks() {
+		return skyBlock.area().equals("The Rift") ? riftLocks : locks;
 	}
 
 	public Settings settings() {

@@ -21,6 +21,9 @@ final class CraftPage extends Page {
 	private record Row(Step step, int depth) {
 	}
 
+	/** What another page wants to see here. */
+	private static String wanted;
+
 	private final Astravex mod;
 	private final Input search;
 	private final Input amount;
@@ -43,6 +46,14 @@ final class CraftPage extends Page {
 		inputs.add(amount);
 		focus(search);
 		amount.text = "1";
+		Catalog.Item item = mod.catalog.byId(wanted);
+		wanted = null;
+		if (item != null) choose(item);
+	}
+
+	static void show(String id) {
+		wanted = id;
+		if (net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof MainScreen screen) screen.open(MainScreen.Part.CRAFTING);
 	}
 
 	private void search() {
@@ -85,12 +96,12 @@ final class CraftPage extends Page {
 	}
 
 	private Area ownedButton() {
-		return new Area(area.right() - 232, area.y() - 2, 76, 17);
+		return new Area(area.right() - 206, area.y() - 2, 52, 17);
 	}
 
 	@Override
 	String title() {
-		return "Craft planner";
+		return "Crafting";
 	}
 
 	@Override
@@ -120,7 +131,7 @@ final class CraftPage extends Page {
 	void drawHeading(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		if (plan == null) return;
 		tabs(graphics, tabs(), List.of("Steps", "Shopping list"), list ? 1 : 0, mouseX, mouseY);
-		button(graphics, ownedButton(), useOwned ? "Use my items" : "Buy all new", useOwned, mouseX, mouseY);
+		button(graphics, ownedButton(), useOwned ? "My items" : "Buy all", useOwned, mouseX, mouseY);
 	}
 
 	@Override

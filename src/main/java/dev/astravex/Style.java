@@ -177,6 +177,7 @@ public final class Style {
 		public boolean on;
 		public String cape = "Aurora";
 		public int capeColor = 0x25BFAE;
+		public float speed = 1;
 		public String wings = "None";
 		public int wingColor = 0xF4F4F7;
 		public float wingSize = 1;
@@ -203,6 +204,9 @@ public final class Style {
 		public Trail trail;
 		public Pet pet;
 		public Cape cape;
+		public Hat hat;
+		public Glint glint;
+		public Buddy buddy;
 		public float sizeX = 1;
 		public float sizeY = 1;
 		public float sizeZ = 1;
@@ -234,6 +238,77 @@ public final class Style {
 		public boolean card = true;
 	}
 
+	public static final class Hat {
+		public boolean on;
+		public int kind;
+		public int color = 0xFFC94A;
+		public int second = 0xE0355E;
+		public boolean rainbow;
+		public float size = 1;
+		public float height;
+	}
+
+	public static final class Glint {
+		public boolean on;
+		public int color = 0x2FE6C8;
+		public boolean rainbow;
+		public float speed = 1;
+	}
+
+	public static final class Buddy {
+		public boolean on;
+		public int side;
+		public float size = 1;
+	}
+
+	/** The look of chests and the inventory. */
+	public static final class Menu {
+		public boolean on;
+		public String picture = "Galaxy";
+		public int color = 0x1B2440;
+		public float dark = 0.55f;
+		public float cells = 0.12f;
+		public boolean inventory = true;
+	}
+
+	public static final class Locks {
+		public boolean on = true;
+		public boolean binding = true;
+		/** Tied slots can't be emptied either. */
+		public boolean boundToo;
+		public boolean trade = true;
+		public boolean storage = true;
+		public float swapDelay = 100;
+		public float sound = 0.4f;
+	}
+
+	public static final class Buffs {
+		public boolean on = true;
+		public boolean potions = true;
+		public boolean orbs = true;
+		public boolean flares = true;
+		/** Longer potions are not shown yet, in minutes. */
+		public float below = 60;
+		public int side;
+	}
+
+	public static final class Mana {
+		public boolean on = true;
+		public float below = 30;
+		public boolean dry = true;
+	}
+
+	/** Pages that can be left out of the menu, and their cards on the screen. */
+	public static final class Goals {
+		public boolean flips = true;
+		public boolean collections = true;
+		public boolean collectionCard = true;
+		public boolean skills = true;
+		public boolean skillCard = true;
+		public boolean accessories = true;
+		public boolean museum = true;
+	}
+
 	public Theme theme = new Theme();
 	public Hand hand = new Hand();
 	public Swing swing = new Swing();
@@ -259,4 +334,12 @@ public final class Style {
 	public Combo combo = new Combo();
 	public PetCard petCard = new PetCard();
 	public Bestiary bestiary = new Bestiary();
+	public Hat hat = new Hat();
+	public Glint glint = new Glint();
+	public Buddy buddy = new Buddy();
+	public Menu menu = new Menu();
+	public Locks locks = new Locks();
+	public Buffs buffs = new Buffs();
+	public Mana mana = new Mana();
+	public Goals goals = new Goals();
 }

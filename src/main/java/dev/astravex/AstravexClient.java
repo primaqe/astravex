@@ -9,10 +9,12 @@ import dev.astravex.extra.Outfits;
 import dev.astravex.feature.CraftPlanner;
 import dev.astravex.game.Catalog;
 import dev.astravex.game.Market;
+import dev.astravex.game.Tables;
 import dev.astravex.ui.Finder;
 import dev.astravex.ui.Galaxy;
 import dev.astravex.ui.Hud;
 import dev.astravex.ui.MainScreen;
+import dev.astravex.ui.SlotLocker;
 import dev.astravex.ui.Tooltips;
 import dev.astravex.ui.WheelScreen;
 import dev.astravex.ui.WorldMarks;
@@ -29,6 +31,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -60,12 +63,12 @@ public final class AstravexClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		try (Reader items = asset("items.json"); Reader recipes = asset("recipes.json")) {
+		try (Reader items = asset("items.json"); Reader recipes = asset("recipes.json"); Reader tables = asset("progress.json")) {
 			Catalog catalog = Catalog.load(items);
 			Path folder = FabricLoader.getInstance().getConfigDir().resolve("astravex");
 			Market market = new Market(catalog, folder.resolve("cache").resolve("prices.json"));
 			market.teach(catalog);
-			mod = new Astravex(catalog, market, CraftPlanner.load(recipes), folder.resolve(Minecraft.getInstance().getUser().getProfileId().toString()));
+			mod = new Astravex(catalog, market, CraftPlanner.load(recipes), Tables.load(tables), folder.resolve(Minecraft.getInstance().getUser().getProfileId().toString()));
 			String repository;
 			try (Reader source = asset("update.json")) {
 				repository = JsonParser.parseReader(source).getAsJsonObject().get("repository").getAsString();
@@ -86,6 +89,8 @@ public final class AstravexClient implements ClientModInitializer {
 		KeyMapping wheelKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex.wheel", GLFW.GLFW_KEY_V, category));
 		KeyMapping emoteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex.emotes", GLFW.GLFW_KEY_B, category));
 		KeyMapping inspectKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex.inspect", GLFW.GLFW_KEY_H, category));
+		// Only the inventory listens to this one, see SlotLocker.
+		SlotLocker.use(KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex.lock", GLFW.GLFW_KEY_L, category)));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
 			mod.save();
 			updater.install(FabricLoader.getInstance().getModContainer("astravex").orElseThrow().getOrigin().getPaths().getFirst());
@@ -113,11 +118,20 @@ public final class AstravexClient implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof AbstractContainerScreen<?> menu) {
 				ScreenEvents.afterExtract(screen).register((drawn, graphics, mouseX, mouseY, delta) -> Finder.mark(graphics, menu));
+				SlotLocker.release();
+				ScreenKeyboardEvents.afterKeyRelease(screen).register((released, event) -> {
+					if (SlotLocker.key().matches(event)) SlotLocker.release();
+				});
+				ScreenMouseEvents.allowMouseClick(screen).register((clicked, event) -> !SlotLocker.key().matchesMouse(event) || !SlotLocker.press(menu));
+				ScreenMouseEvents.beforeMouseRelease(screen).register((released, event) -> {
+					if (SlotLocker.key().matchesMouse(event)) SlotLocker.release();
+				});
 				ScreenMouseEvents.allowMouseScroll(screen).register((scrolled, x, y, scrollX, scrollY) -> !Tooltips.scroll(scrollY));
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			watcher.tick(client);
+			SlotLocker.tick(client.player);
 			Extras.tick(client);
 			updater.tick(mod.settings().updates, System.currentTimeMillis());
 			if (updater.pollNews()) Hud.notice("Astravex " + updater.offered() + " is here", List.of("Open /av settings and click Update"), true, mod.settings().sounds);
@@ -163,6 +177,13 @@ public final class AstravexClient implements ClientModInitializer {
 		return 1;
 	}
 
+	private LiteralArgumentBuilder<FabricClientCommandSource> page(String name, MainScreen.Part part, int tab) {
+		return ClientCommands.literal(name).executes(context -> {
+			MainScreen.tab(tab);
+			return open(part, "");
+		});
+	}
+
 	private LiteralArgumentBuilder<FabricClientCommandSource> command(String name) {
 		LiteralArgumentBuilder<FabricClientCommandSource> command = ClientCommands.literal(name).executes(context -> open(null, ""));
 		for (MainScreen.Part part : MainScreen.Part.values()) {
@@ -186,6 +207,8 @@ public final class AstravexClient implements ClientModInitializer {
 					context.getSource().sendError(Component.literal("There is no saved outfit with this number, or outfits are switched off. See /av customize"));
 					return 0;
 				})))
+				.then(page("flips", MainScreen.Part.FLIPS, 0)).then(page("collections", MainScreen.Part.GOALS, 0)).then(page("skills", MainScreen.Part.GOALS, 1))
+				.then(page("accessories", MainScreen.Part.GOALS, 2)).then(page("museum", MainScreen.Part.GOALS, 3))
 				.then(ClientCommands.literal("update").executes(context -> open(MainScreen.Part.SETTINGS, "")))
 				.then(ClientCommands.literal("find").then(ClientCommands.argument("item", StringArgumentType.greedyString())
 						.executes(context -> open(MainScreen.Part.ITEMS, StringArgumentType.getString(context, "item")))))

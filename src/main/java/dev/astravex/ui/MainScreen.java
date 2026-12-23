@@ -17,13 +17,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Util;
 
+import java.util.List;
+import java.util.stream.Stream;
+
 /** The mod's menu: parts on the left, the chosen one on the right. */
 public final class MainScreen extends Screen {
 	private static final int NAV_WIDTH = 116;
 
 	/** The parts of the mod in the order of the menu. */
 	public enum Part {
-		ITEMS("Items", Icon.ITEMS), CRAFTING("Crafting", Icon.CRAFT), MONEY("Money", Icon.MONEY), TRADES("Trades", Icon.TRADES),
+		ITEMS("Items", Icon.ITEMS), CRAFTING("Crafting", Icon.CRAFT), MONEY("Money", Icon.MONEY), TRADES("Trades", Icon.TRADES), FLIPS("Craft flips", Icon.FLIPS), GOALS("Goals", Icon.GOALS),
 		READY("Ready check", Icon.READY), GHOSTS("Ghost runs", Icon.GHOST), LAB("Gear lab", Icon.LAB), BESTIARY("Bestiary", Icon.BESTIARY), SIZE("Player size", Icon.SIZE), CUSTOMIZE("Customize", Icon.CUSTOMIZE),
 		SETTINGS("Settings", Icon.SETTINGS);
 
@@ -37,6 +40,21 @@ public final class MainScreen extends Screen {
 	}
 
 	private static Part last = Part.ITEMS;
+
+	/** Chooses the tab the goals will open with. */
+	public static void tab(int tab) {
+		GoalsPage.tab = tab;
+	}
+
+	/** Parts can be switched off like everything else. */
+	private List<Part> parts() {
+		Style.Goals goals = mod.settings().style.goals;
+		return Stream.of(Part.values()).filter(part -> switch (part) {
+			case FLIPS -> goals.flips;
+			case GOALS -> goals.collections || goals.skills || goals.accessories || goals.museum;
+			default -> true;
+		}).toList();
+	}
 
 	private final Astravex mod;
 	private final Watcher watcher;
@@ -75,18 +93,21 @@ public final class MainScreen extends Screen {
 		int x = (width - totalWidth) / 2;
 		int y = (height - totalHeight) / 2;
 		nav = new Area(x, y, NAV_WIDTH, totalHeight);
-		navRow = Math.min(19, (totalHeight - 36 - 48) / (Part.values().length - 1));
+		navRow = Math.min(19, (totalHeight - 36 - 48) / (parts().size() - 1));
 		main = live() ? new Area(10, y, Math.min(330, width / 2), totalHeight) : new Area(x + NAV_WIDTH + 6, y, totalWidth - NAV_WIDTH - 6, totalHeight);
 		open(last);
 	}
 
-	private void open(Part part) {
+	void open(Part part) {
+		if (!parts().contains(part)) part = Part.CUSTOMIZE;
 		last = part;
 		page = switch (part) {
 			case ITEMS -> new ItemsPage(main, mod, query);
 			case CRAFTING -> new CraftPage(main, mod);
 			case MONEY -> new MoneyPage(main, mod);
 			case TRADES -> new TradesPage(main, mod);
+			case FLIPS -> new FlipsPage(main, mod);
+			case GOALS -> new GoalsPage(main, mod);
 			case READY -> new ReadyPage(main, mod, watcher);
 			case GHOSTS -> new GhostPage(main, mod);
 			case LAB -> new LabPage(main, mod, watcher);
@@ -110,7 +131,7 @@ public final class MainScreen extends Screen {
 	}
 
 	private Area navRow(Part part) {
-		int y = part == Part.SETTINGS ? nav.bottom() - 8 - navRow : nav.y() + 36 + part.ordinal() * navRow;
+		int y = part == Part.SETTINGS ? nav.bottom() - 8 - navRow : nav.y() + 36 + parts().indexOf(part) * navRow;
 		return new Area(nav.x() + 6, y, nav.width() - 12, navRow - 2);
 	}
 
@@ -158,7 +179,7 @@ public final class MainScreen extends Screen {
 		int target = navRow(last).y();
 		marker = marker < 0 ? target : Ui.approach(marker, target, seconds, 18);
 		Ui.round(graphics, nav.x() + 6, (int) Math.round(marker), nav.width() - 12, navRow - 2, 4, Ui.alpha(last.icon.color, 0x38));
-		for (Part part : Part.values()) {
+		for (Part part : parts()) {
 			Area row = navRow(part);
 			boolean over = row.contains(mouseX, mouseY);
 			if (over && part != last) Ui.round(graphics, row.x(), row.y(), row.width(), row.height(), 4, Ui.ELEMENT);
@@ -178,7 +199,7 @@ public final class MainScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event.button() != 0) return super.mouseClicked(event, doubleClick);
-		for (Part part : Part.values()) {
+		for (Part part : parts()) {
 			if (live() || !navRow(part).contains(event.x(), event.y())) continue;
 			open(part);
 			click();

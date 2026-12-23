@@ -59,7 +59,7 @@ final class Raster {
 		});
 	}
 
-	/** All icons in 5 x 5 cells of the given size, each pixel being the average of the part of the original it covers. */
+	/** All icons in 5 x 6 cells of the given size, each pixel being the average of the part of the original it covers. */
 	static Identifier icons(int cell) {
 		if (icons == null) {
 			try (InputStream in = Objects.requireNonNull(Raster.class.getResourceAsStream("/assets/astravex/textures/gui/icons.png"))) {
@@ -69,7 +69,7 @@ final class Raster {
 			}
 		}
 		double step = icons.getWidth() / 5.0 / cell;
-		return texture("icons_" + cell, cell * 5, cell * 5, (x, y) -> average(x * step, y * step, step));
+		return texture("icons_" + cell, cell * 5, cell * 6, (x, y) -> average(x * step, y * step, step));
 	}
 
 	private static double average(double left, double top, double size) {

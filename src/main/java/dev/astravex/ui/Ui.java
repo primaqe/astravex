@@ -77,7 +77,8 @@ final class Ui {
 		GHOST(0xFFC4B5FD), LAB(0xFFF472B6), SETTINGS(0xFFA1A1B5), SEARCH(MUTED), CHEVRON(MUTED),
 		CHECK(MUTED), CLOSE(MUTED), LOGO(ACCENT), ALERT(BAD), CLOCK(MUTED),
 		SIZE(0xFFFF9A6B), CUSTOMIZE(0xFF8BE36F), CALENDAR(0xFFFACC4B), PARTY(0xFF5AA9FF), SLAYER(0xFFFF7A7A),
-		DOWNLOAD(0xFF5EEAD4), PET(0xFFFFC46B), BESTIARY(0xFFE58BFF);
+		DOWNLOAD(0xFF5EEAD4), PET(0xFFFFC46B), BESTIARY(0xFFE58BFF), LOCK(MUTED), LINK(0xFF33EEDD),
+		FLIPS(0xFF7CE38B), GOALS(0xFFFF8FA3), SKILL(0xFF8FB8FF);
 
 		final int color;
 
@@ -305,7 +306,7 @@ final class Ui {
 	static void icon(GuiGraphicsExtractor graphics, Icon icon, int x, int y, int size, int color) {
 		int index = icon.ordinal();
 		int cell = size * pixelScale();
-		graphics.blit(RenderPipelines.GUI_TEXTURED, Raster.icons(cell), x, y, index % 5 * cell, index / 5 * cell, size, size, cell, cell, cell * 5, cell * 5, color);
+		graphics.blit(RenderPipelines.GUI_TEXTURED, Raster.icons(cell), x, y, index % 5 * cell, index / 5 * cell, size, size, cell, cell, cell * 5, cell * 6, color);
 	}
 
 	/** A horizontal line, one screen pixel thin. */

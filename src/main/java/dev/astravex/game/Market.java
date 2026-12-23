@@ -37,6 +37,8 @@ public final class Market {
 	private static final class Data {
 		long time;
 		Map<String, Price> prices = new HashMap<>();
+		/** How many the bazaar's customers bought and sold at once in the last seven days. */
+		Map<String, long[]> weeks = new HashMap<>();
 	}
 
 	private final Catalog catalog;
@@ -108,7 +110,9 @@ public final class Market {
 			try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NORMAL).build()) {
 				Data next = new Data();
 				next.time = now;
-				next.prices = read(get(client, BAZAAR), get(client, LOWEST_BINS));
+				JsonObject bazaar = get(client, BAZAAR);
+				next.prices = read(bazaar, get(client, LOWEST_BINS));
+				next.weeks = weeks(bazaar);
 				data = next;
 				fresh = true;
 				file.write(next);
@@ -128,6 +132,23 @@ public final class Market {
 			if (response.statusCode() != 200) throw new IOException(uri.getHost() + " answered " + response.statusCode());
 			return JsonParser.parseReader(reader).getAsJsonObject();
 		}
+	}
+
+	/** @param offer whether to wait for buyers instead of selling at once @return how many change hands that way in a day, -1 if unknown */
+	public long perDay(String id, boolean offer) {
+		Map<String, long[]> weeks = data.weeks;
+		if (weeks == null || id == null) return -1;
+		long[] week = weeks.getOrDefault(id, weeks.get(id.replace('-', ':')));
+		return week == null ? -1 : week[offer ? 0 : 1] / 7;
+	}
+
+	private static Map<String, long[]> weeks(JsonObject bazaar) {
+		Map<String, long[]> weeks = new HashMap<>();
+		for (Map.Entry<String, JsonElement> product : bazaar.getAsJsonObject("products").entrySet()) {
+			JsonObject status = product.getValue().getAsJsonObject().getAsJsonObject("quick_status");
+			weeks.put(product.getKey(), new long[]{status.get("buyMovingWeek").getAsLong(), status.get("sellMovingWeek").getAsLong()});
+		}
+		return weeks;
 	}
 
 	static Map<String, Price> read(JsonObject bazaar, JsonObject lowestBins) {

@@ -39,14 +39,16 @@ public final class Capes {
 	/** Texture pixels for each pixel of the model. */
 	private static final int DETAIL = 16;
 	private static final int WING = 256;
+	private static final String PICTURES = "png|jpe?g";
 	private static final long LARGEST = 40_000_000;
 
 	private static final Map<String, Identifier> TEXTURES = new HashMap<>();
 	private static Identifier cape;
 	private static String capeKey = "";
+	private static MovingCape moving;
 
 	/** Colors as 0xAARRGGBB. */
-	record Picture(int width, int height, int[] pixels) {
+	public record Picture(int width, int height, int[] pixels) {
 		/** The average of a part of the picture; transparent pixels don't add their color. */
 		int average(double left, double top, double right, double bottom) {
 			double[] sum = new double[4];
@@ -91,29 +93,50 @@ public final class Capes {
 		return FabricLoader.getInstance().getConfigDir().resolve("astravex").resolve("pictures");
 	}
 
-	private static List<String> own() {
+	private static List<String> own(String endings) {
 		if (!Files.isDirectory(folder())) return List.of();
 		try (Stream<Path> files = Files.list(folder())) {
-			return files.map(file -> file.getFileName().toString()).filter(name -> name.toLowerCase(Locale.ROOT).matches(".+\\.(png|jpe?g)")).sorted().limit(100).toList();
+			return files.map(file -> file.getFileName().toString()).filter(name -> name.toLowerCase(Locale.ROOT).matches(".+\\.(" + endings + ")")).sorted().limit(100).toList();
 		} catch (IOException e) {
 			Astravex.LOGGER.warn("Could not look for pictures", e);
 			return List.of();
 		}
 	}
 
-	private static List<String> names(List<String> designs) {
+	private static List<String> names(List<String> designs, String endings) {
 		List<String> names = new ArrayList<>(List.of(NONE));
 		names.addAll(designs);
-		names.addAll(own());
+		names.addAll(own(endings));
 		return names;
 	}
 
 	public static List<String> capes() {
-		return names(CAPES);
+		List<String> names = names(CAPES, PICTURES + "|gif");
+		names.addAll(1 + CAPES.size(), MovingCape.DESIGNS);
+		return names;
 	}
 
 	public static List<String> wings() {
-		return names(WINGS);
+		return names(WINGS, PICTURES);
+	}
+
+	/** What can lie behind a menu. */
+	public static List<String> menus() {
+		return names(CAPES.subList(0, 3), PICTURES);
+	}
+
+	/** @return a menu's background in exactly this size, with round corners */
+	public static Picture menu(String name, int width, int height, int radius) throws IOException {
+		Picture picture = load(name, CAPES, "cape").resize(width, height, true);
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				double dx = Math.max(0, radius - Math.min(x + 0.5, width - x - 0.5));
+				double dy = Math.max(0, radius - Math.min(y + 0.5, height - y - 0.5));
+				double inside = Math.clamp(radius - Math.hypot(dx, dy) + 0.5, 0, 1);
+				if (inside < 1) picture.pixels[y * width + x] = picture.pixels[y * width + x] & 0xFFFFFF | (int) ((picture.pixels[y * width + x] >>> 24) * inside) << 24;
+			}
+		}
+		return picture;
 	}
 
 	/** Reads all pictures again, for files that were exchanged. */
@@ -121,6 +144,7 @@ public final class Capes {
 		TEXTURES.values().stream().filter(java.util.Objects::nonNull).forEach(Minecraft.getInstance().getTextureManager()::release);
 		TEXTURES.clear();
 		capeKey = "";
+		dev.astravex.ui.MenuLook.forget();
 	}
 
 	private static Picture load(String name, List<String> designs, String kind) throws IOException {
@@ -130,7 +154,7 @@ public final class Capes {
 			}
 		}
 		// Only files of the folder itself, whatever the settings say.
-		if (!own().contains(name)) throw new IOException("There is no picture " + name);
+		if (!own(PICTURES + "|gif").contains(name)) throw new IOException("There is no picture " + name);
 		try (InputStream in = Files.newInputStream(folder().resolve(name)); var stream = ImageIO.createImageInputStream(in)) {
 			var readers = ImageIO.getImageReaders(stream);
 			if (!readers.hasNext()) throw new IOException(name + " is no picture");
@@ -145,7 +169,7 @@ public final class Capes {
 		}
 	}
 
-	private static Picture picture(BufferedImage image) {
+	static Picture picture(BufferedImage image) {
 		return new Picture(image.getWidth(), image.getHeight(), image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()));
 	}
 
@@ -157,9 +181,14 @@ public final class Capes {
 
 	/** Puts a picture where the game expects the outside of a cape; everything else gets its average color. */
 	static Picture layout(Picture picture, int tint) {
-		Picture outside = picture.resize(10 * DETAIL, 16 * DETAIL, true);
+		return layout(picture, tint, DETAIL);
+	}
+
+	/** @param detail texture pixels for each pixel of the model */
+	static Picture layout(Picture picture, int tint, int detail) {
+		Picture outside = picture.resize(10 * detail, 16 * detail, true);
 		int lining = 0xFF000000 | tint(picture.average(0, 0, picture.width, picture.height), 0xB0B0B0);
-		int[] pixels = new int[64 * DETAIL * 32 * DETAIL];
+		int[] pixels = new int[64 * detail * 32 * detail];
 		Arrays.fill(pixels, tint(lining, tint));
 		for (int y = 0; y < outside.height; y++) {
 			for (int x = 0; x < outside.width; x++) {
@@ -167,13 +196,13 @@ public final class Capes {
 				int alpha = pixel >>> 24;
 				int solid = 0xFF000000;
 				for (int shift = 0; shift < 24; shift += 8) solid |= ((pixel >> shift & 0xFF) * alpha + (lining >> shift & 0xFF) * (255 - alpha)) / 255 << shift;
-				pixels[(y + DETAIL) * 64 * DETAIL + x + DETAIL] = tint(solid, tint);
+				pixels[(y + detail) * 64 * detail + x + detail] = tint(solid, tint);
 			}
 		}
-		return new Picture(64 * DETAIL, 32 * DETAIL, pixels);
+		return new Picture(64 * detail, 32 * detail, pixels);
 	}
 
-	private static Identifier register(String path, Picture picture) {
+	public static Identifier register(String path, Picture picture) {
 		NativeImage image = new NativeImage(picture.width, picture.height, false);
 		for (int y = 0; y < picture.height; y++) {
 			for (int x = 0; x < picture.width; x++) image.setPixel(x, y, picture.pixels[y * picture.width + x]);
@@ -187,8 +216,23 @@ public final class Capes {
 		if (style.cape.equals(NONE)) return null;
 		int tint = style.cape.equals("Plain") ? style.capeColor : 0xFFFFFF;
 		String key = style.cape + "|" + tint;
-		if (key.equals(capeKey)) return cape;
+		if (key.equals(capeKey)) return moving != null ? moving.now(style.speed) : cape;
 		capeKey = key;
+		if (moving != null) moving.close();
+		moving = null;
+		if (MovingCape.DESIGNS.contains(style.cape)) {
+			moving = new MovingCape(style.cape, frames -> MovingCape.design(key.substring(0, key.lastIndexOf('|')), frames));
+			return null;
+		}
+		if (style.cape.toLowerCase(Locale.ROOT).endsWith(".gif") && own("gif").contains(style.cape)) {
+			Path file = folder().resolve(style.cape);
+			moving = new MovingCape(style.cape, frames -> {
+				try (InputStream in = Files.newInputStream(file)) {
+					MovingCape.gif(in, frames);
+				}
+			});
+			return null;
+		}
 		try {
 			cape = register("cape", layout(load(style.cape, CAPES, "cape"), tint));
 		} catch (IOException | RuntimeException e) {
@@ -211,6 +255,11 @@ public final class Capes {
 			TEXTURES.put(name, id);
 		}
 		return TEXTURES.get(name);
+	}
+
+	/** @return how many pictures of the moving cape are there already */
+	public static int frames() {
+		return moving == null ? 0 : moving.frames();
 	}
 
 	// ---- the player

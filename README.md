@@ -8,6 +8,8 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 | Crafting | Breaks an item down into everything it needs, uses what you own and picks the cheaper of buying and crafting | `/av crafting` |
 | Money | Measures your own coins per hour for each activity, costs included, and ranks them | `/av money` |
 | Trades | Follows what you bought and sold, and tells you when an item reaches your price | `/av trades` |
+| Craft flips | Lists what sells for more than its parts cost, after tax and only with parts you can really get | `/av flips` |
+| Goals | Time to the next collection tier and to the skill level you choose, the cheapest missing magical power, and the museum donations with the most XP for your coins | `/av collections`, `/av skills`, `/av accessories`, `/av museum` |
 | Ready check | Compares your gear, pet, God Potion, arrows and free slots with your saved setup when a fight begins | `/av ready` |
 | Ghost runs | Times a route from start to finish and shows a ghost of your best run | `/av ghosts`, `/av finish` |
 | Player size | Makes your own player model wider, taller or deeper (0.1x to 5x). Only you see it; hitbox and reach stay normal | `/av size` |
@@ -23,16 +25,19 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 
 | Tab | Features |
 |---|---|
-| Looks | Item in hand (place, turn and size, also per item), swing style, item looks (name, dye, texture), trails and auras, pet style, giant camera, capes and wings, emotes (hold B), item inspect (hold H), outfit saver |
-| Interface | Theme, scoreboard and player list, better tooltips, quick wheel (hold V), event island, pet XP card, bestiary tracker |
-| Fights | Damage numbers and record hit, cooldown ring, slayer card, hit feedback, health warning, combo meter |
+| Looks | Item in hand (place, turn and size, also per item), swing style, item looks (name, dye, texture), trails and auras, pet style, giant camera, capes and wings (still, moving or your own GIF), hats and halos, enchantment glint, shoulder buddy, emotes (hold B), item inspect (hold H), outfit saver |
+| Interface | Theme, menu themes for chests, slot lock and binding, the flips and goals pages, scoreboard and player list, better tooltips, quick wheel (hold V), event island, pet XP card, bestiary tracker |
+| Fights | Buff timers, mana forecast, Damage numbers and record hit, cooldown ring, slayer card, hit feedback, health warning, combo meter |
 | World | Sky, time of day, fog and block outline, performance mode |
 
-Off at first: trails, hit feedback, capes and wings, the sky and performance mode.
+Off at first: trails, hit feedback, capes and wings, hats, glint, shoulder buddy, menu themes, the sky and performance mode.
 
 ![Capes, wings and emotes](docs/looks.png)
 
-**Your own cape or wings:** put a PNG or JPG into `config/astravex/pictures` (there is a button for the folder) and choose it under `Cape and wings`. A cape is 10 wide and 16 high; for wings, draw the right one with the shoulder at the left edge.
+![Slot binding, menu theme, buff timers and craft flips](docs/new.png)
+
+**Your own cape or wings:** put a PNG, JPG or GIF (capes only) into `config/astravex/pictures` (there is a button for the folder) and choose it under `Cape and wings`. A cape is 10 wide and 16 high; for wings, draw the right one with the shoulder at the left edge.
+**Slot lock:** open your inventory and press L over a slot to lock it. Hold L and move to the hotbar to bind the two: a shift-click then swaps them. L does nothing outside the inventory, but locked slots stay protected everywhere, also from dropping. In dungeons the drop key stays free, as it uses your class ability there.
 **Outfits:** six places for everything on the Looks tab and your player size. `/av outfit <1-6>` puts one on.
 
 ## Updates
@@ -48,6 +53,8 @@ Put the jar from the [latest release](https://github.com/primaqe/astravex/releas
 
 - A storage is known once you have opened it, and counts are as old as your last look.
 - Money counts purse changes, items picked up and sacks. The sack message has to be switched on in SkyBlock's settings. Buying, selling and moving items in menus doesn't count as income; dungeon and Kuudra reward chests do.
+- Collections, the accessory bag and the museum are known once you have opened their pages. Skills come from the player list, the text above the hotbar and the skill menu.
+- Auctions have no sales numbers, so check how often something sells before you craft it for a flip.
 - The bestiary knows an area once you have opened it there. Kills are counted for mobs you hit, or for close ones that die while no other player is near.
 - The pet XP card reads the pet from Hypixel's player list, so its Pet widget has to be on.
 - Commands are only sent when you click something.
@@ -57,7 +64,7 @@ Put the jar from the [latest release](https://github.com/primaqe/astravex/releas
 ## Build
 
 `gradlew build` compiles and runs the unit tests. `gradlew runClientGameTest` plays through the mod in a real client and takes screenshots.
-`tools/` holds the scripts that made the icons, the item list and the recipes.
+`tools/` holds the scripts that made the icons, the item list, the recipes and the goals.
 
 The font is Inter (SIL Open Font License), see `LICENSE-Inter-font.txt`.
 

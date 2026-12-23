@@ -71,6 +71,24 @@ public final class CraftPlanner {
 		return price.buy() <= shop || Double.isNaN(shop) ? price.buy() : shop;
 	}
 
+	/** @return everything that has a recipe */
+	public Set<String> craftable() {
+		return recipes.keySet();
+	}
+
+	/** @return what the parts of one cost at best, infinite if one of them can't be had */
+	public double craftCost(String id) {
+		Map<String, Double> costs = costs();
+		return recipes.getOrDefault(id, List.of()).stream().filter(way -> !way.in.containsKey(id)).mapToDouble(way -> made(way, costs)).min().orElse(Double.POSITIVE_INFINITY);
+	}
+
+	/** @return the lower one of buying and crafting, NaN if neither is possible */
+	public double cheapest(String id) {
+		double made = craftCost(id);
+		double price = price(id);
+		return !Double.isFinite(made) ? price : Double.isNaN(price) ? made : Math.min(made, price);
+	}
+
 	/** @return whether an NPC is the cheapest seller */
 	public boolean fromShop(String id) {
 		return shops.containsKey(id) && price(id) == shops.get(id);

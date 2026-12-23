@@ -5,7 +5,10 @@ import dev.astravex.Watcher;
 import dev.astravex.feature.Bestiary;
 import dev.astravex.feature.GearLab;
 import dev.astravex.feature.GhostRuns;
+import dev.astravex.feature.Collections;
 import dev.astravex.feature.MoneyCoach;
+import dev.astravex.feature.Skills;
+import dev.astravex.Style;
 import dev.astravex.feature.PetXp;
 import dev.astravex.feature.SlayerLog;
 import dev.astravex.game.Text;
@@ -60,6 +63,7 @@ public final class Hud {
 		LocalPlayer self = Minecraft.getInstance().player;
 		if (self != null) ComboMeter.edge(graphics, watcher.health(self, System.currentTimeMillis()));
 		Crosshair.draw(graphics, watcher.cooldown());
+		Gauges.draw(graphics, mod.settings().style, watcher);
 		ComboMeter.draw(graphics, watcher.combo());
 		// They would shine through the page that lies above them.
 		if (!SideBoard.listShown() && !(Minecraft.getInstance().gui.screen() instanceof MainScreen screen && screen.live())) {
@@ -108,6 +112,18 @@ public final class Hud {
 		if (family != null) {
 			cards.add(new Card(Icon.BESTIARY, family.name, family.left() == 0 ? "Done" : Text.count(family.left()), family.left() == 0 ? Ui.GOOD : Ui.TEXT,
 					family.left() == 0 ? "Tier " + family.tier + " reached" : "kills left to tier " + family.tier));
+		}
+		Style.Goals goals = mod.settings().style.goals;
+		Skills.Goal skill = goals.skills && goals.skillCard ? watcher.skillCard(now) : null;
+		if (skill != null && skill.level() < mod.skills().most(skill.name())) {
+			cards.add(new Card(Icon.SKILL, skill.name() + " to " + skill.goal(), skill.seconds() < 0 ? "..." : Text.duration(skill.seconds()), Ui.ACCENT_TEXT,
+					Text.coins(skill.left()) + " XP left" + (skill.perHour() > 0 ? "  ·  " + Text.coins(skill.perHour()) + "/h" : "")));
+		}
+		Collections.Goal collection = goals.collections && goals.collectionCard ? watcher.collectionCard(now) : null;
+		if (collection != null) {
+			boolean done = collection.tier() == 0;
+			cards.add(new Card(Icon.GOALS, done ? collection.name() : collection.name() + " " + collection.tier(), done ? "Maxed" : collection.seconds() < 0 ? "..." : Text.duration(collection.seconds()), done ? Ui.GOOD : Ui.ACCENT_TEXT,
+					(done ? Text.count(collection.have()) + " collected" : Text.count(collection.left()) + " left") + (collection.perHour() > 0 ? "  ·  " + Text.coins(collection.perHour()) + "/h" : "")));
 		}
 		MoneyCoach.Session session = mod.coach().current();
 		if (mod.settings().moneyHud && session != null) {

@@ -220,7 +220,8 @@ public final class Extras {
 	private static void findPet(Minecraft client) {
 		petName = -1;
 		petBody = -1;
-		if (!style.pet.on || mod == null || !mod.skyBlock.on()) return;
+		if (!style.pet.on && !style.buddy.on || mod == null || !mod.skyBlock.on()) return;
+		if ("".equals(mod.skyBlock.pet())) Buddy.gone();
 		ArmorStand name = null;
 		for (Entity entity : client.level.entitiesForRendering()) {
 			if (!(entity instanceof ArmorStand stand) || stand.getCustomName() == null) continue;
@@ -237,6 +238,7 @@ public final class Extras {
 			if (distance >= nearest) continue;
 			nearest = distance;
 			petBody = stand.getId();
+			Buddy.seen(stand.getItemBySlot(EquipmentSlot.HEAD));
 		}
 	}
 
@@ -255,12 +257,12 @@ public final class Extras {
 	}
 
 	public static float petSize(Entity entity) {
-		return entity.getId() == petBody ? style.pet.size : 1;
+		return style.pet.on && entity.getId() == petBody ? style.pet.size : 1;
 	}
 
 	/** @return an outline color, 0 for none */
 	public static int petGlow(Entity entity) {
-		return style.pet.glow && entity.getId() == petBody ? 0xFF000000 | petColor : 0;
+		return style.pet.on && style.pet.glow && entity.getId() == petBody ? 0xFF000000 | petColor : 0;
 	}
 
 	// ---- damage numbers

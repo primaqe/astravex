@@ -2,6 +2,11 @@ package dev.astravex;
 
 import dev.astravex.feature.Alerts;
 import dev.astravex.feature.Bestiary;
+import dev.astravex.feature.Buffs;
+import dev.astravex.feature.Collections;
+import dev.astravex.feature.Mana;
+import dev.astravex.feature.Museum;
+import dev.astravex.feature.Skills;
 import dev.astravex.feature.Combo;
 import dev.astravex.feature.Cooldowns;
 import dev.astravex.feature.Forge;
@@ -61,6 +66,9 @@ public final class Watcher {
 	private static final int MENU_GRACE_TICKS = 40;
 	private static final int WORLD_GRACE_TICKS = 100;
 	private static final long FISHING_MS = 45_000;
+	/** Flares by the picture on their head. */
+	private static final Map<String, String> FLARES = Map.of("22e2bf6c1ec330247927ba63479e5872ac66b06903c86c82b52dac9f1c971458", "Warning Flare",
+			"9d2bf9864720d87fd06b84efa80b795c48ed539b16523c3b1f1990b40c003f6b", "Alert Flare", "c0062cc98ebda72a6a4b89783adcef2815b483a01d73ea87b3df76072a89d13b", "SOS Flare");
 
 	private final Astravex mod;
 	private ClientLevel level;
@@ -103,6 +111,8 @@ public final class Watcher {
 	private final PetXp petXp = new PetXp();
 	private final Health health = new Health();
 	private final Cooldowns cooldowns = new Cooldowns();
+	private final Buffs buffs = new Buffs();
+	private final Mana mana = new Mana();
 	private List<String> heldLore = List.of();
 	private final SlayerLog slayer = new SlayerLog();
 	private final Updater updater;
@@ -130,6 +140,7 @@ public final class Watcher {
 			quietUntil = ticks + WORLD_GRACE_TICKS;
 			seenSplashes.clear();
 			seenDead.clear();
+			buffs.clear();
 			mod.ghosts.cancel();
 		}
 		AbstractContainerScreen<?> menu = client.gui.screen() instanceof AbstractContainerScreen<?> screen ? screen : null;
@@ -143,12 +154,15 @@ public final class Watcher {
 		if (menu != null && ticks % 10 == 0) {
 			readStorage(client, menu, title, now);
 			readBestiary(menu, title);
+			readGoals(menu, title, now);
 		}
 		if (ticks % 10 == 0) checkReady(client, title, now);
 		slayer.sidebar(mod.skyBlock.sidebar(), now);
 		heldLore = Items.lore(client.player.getMainHandItem());
 		watchKills(client, now);
+		if (ticks % 10 == 0) watchBuffs(client, now);
 		if (ticks % 20 == 0) {
+			if (mod.settings().style.goals.skills && mod.skills().tab(mod.skyBlock.list(), now)) mod.changed();
 			watchForge(now);
 			petXp.read(mod.skyBlock.petLines(), now);
 		}
@@ -190,11 +204,23 @@ public final class Watcher {
 		long now = System.currentTimeMillis();
 		cooldowns.actionBar(text, heldLore, now);
 		health.actionBar(text, now);
+		mana.actionBar(text, now);
+		if (mod.settings().style.goals.skills && mod.skills().actionBar(text, now)) mod.changed();
 	}
 
 	/** @return the cooldown of the held item, or null */
 	public Cooldowns.Running cooldown() {
 		return heldLore.isEmpty() ? null : cooldowns.of(heldLore, System.currentTimeMillis(), Crosshair.READY_MS);
+	}
+
+	/** @return how often the held item can still be used, or null */
+	public Mana.Forecast mana() {
+		return heldLore.isEmpty() ? null : mana.forecast(heldLore, System.currentTimeMillis());
+	}
+
+	public List<Buffs.Buff> buffs() {
+		dev.astravex.Style.Buffs style = mod.settings().style.buffs;
+		return buffs.list(System.currentTimeMillis(), style.potions, style.orbs, style.flares, style.below);
 	}
 
 	public SlayerLog slayer() {
@@ -272,6 +298,64 @@ public final class Watcher {
 			if (slot.container instanceof Inventory || stack.isEmpty()) continue;
 			if (Bestiary.read(mod.profile().bestiary, place, Items.name(stack), Items.lore(stack))) mod.changed();
 		}
+	}
+
+	/** Orbs, lanterns and flares are armor stands: some carry their time as a name, flares only a head. */
+	private void watchBuffs(Minecraft client, long now) {
+		if (!mod.settings().style.buffs.on) return;
+		if (ticks % 20 == 0) buffs.effects(mod.skyBlock.effects(), now);
+		String owner = "Owner: " + client.player.getGameProfile().name();
+		List<ArmorStand> times = new ArrayList<>();
+		ArmorStand totem = null;
+		for (Entity entity : client.level.entitiesForRendering()) {
+			if (!(entity instanceof ArmorStand stand)) continue;
+			double distance = stand.distanceToSqr(client.player);
+			if (distance > 40 * 40) continue;
+			String flare = FLARES.get(Look.texture(stand.getItemBySlot(EquipmentSlot.HEAD)));
+			if (flare != null) buffs.flare(stand.getId(), flare, now);
+			if (stand.getCustomName() == null) continue;
+			String name = Text.plain(stand.getCustomName());
+			if (distance < 20 * 20 || distance < 30 * 30 && !name.matches("(Radiant|Mana Flux|Overflux|Plasmaflux|Black Hole) .*")) buffs.placed(name, now);
+			if (name.startsWith("Remaining: ")) times.add(stand);
+			if (name.equals(owner)) totem = stand;
+		}
+		for (ArmorStand time : times) {
+			if (totem != null && time.distanceToSqr(totem) < 4) buffs.totem(Text.plain(time.getCustomName()), now);
+		}
+	}
+
+	private void readGoals(AbstractContainerScreen<?> menu, String title, long now) {
+		dev.astravex.Style.Goals goals = mod.settings().style.goals;
+		boolean collections = goals.collections && Collections.menu(title);
+		boolean skills = goals.skills && title.equals("Your Skills");
+		boolean museum = goals.museum && Museum.menu(title);
+		if (!collections && !skills && !museum) return;
+		for (Slot slot : menu.getMenu().slots) {
+			ItemStack stack = slot.getItem();
+			if (slot.container instanceof Inventory || stack.isEmpty()) continue;
+			String name = Items.name(stack);
+			boolean changed = false;
+			if (collections) changed = mod.collections().read(title, name, Items.lore(stack));
+			if (skills) changed = mod.skills().menu(name, Items.lore(stack), now);
+			if (museum) {
+				Catalog.Item item = mod.catalog.byName(name);
+				String id = Items.id(stack) != null ? Items.id(stack) : item == null ? null : item.id();
+				changed = mod.museum().read(id, name, stack.is(net.minecraft.world.item.Items.DYE.pick(net.minecraft.world.item.DyeColor.GRAY)));
+			}
+			if (changed) mod.changed();
+		}
+	}
+
+	/** @return the collection for the card on the screen, or null */
+	public Collections.Goal collectionCard(long now) {
+		String followed = mod.profile().followedCollection;
+		return mod.collections().goal(followed != null ? followed : mod.collections().last(now), now);
+	}
+
+	/** @return the skill for the card on the screen, or null */
+	public Skills.Goal skillCard(long now) {
+		String last = mod.skills().last(now);
+		return last == null ? null : mod.skills().of(last, now);
 	}
 
 	private static boolean alone(Minecraft client) {
@@ -353,11 +437,17 @@ public final class Watcher {
 			for (String id : ids) {
 				int change = counts.getOrDefault(id, 0) - carried.getOrDefault(id, 0);
 				if (change == 0) continue;
+				// What comes out of a sack or a menu was collected before.
+				if (change > 0 && menu == null && (now - lastAction < 3000 || now - lastFishing < 3000)) gathered(id, change, now);
 				String name = names.getOrDefault(id, mod.catalog.name(id));
 				mod.coach().earned(target, mod.catalog.name(id), change * mod.market.sell(id, name), now);
 			}
 		}
 		carried = counts;
+	}
+
+	private void gathered(String id, long count, long now) {
+		if (mod.settings().style.goals.collections && mod.collections().gathered(id, count, now)) mod.changed();
 	}
 
 	private static void count(ItemStack stack, Map<String, Integer> counts, Map<String, String> names) {
@@ -392,6 +482,7 @@ public final class Watcher {
 			long change = Long.parseLong(matcher.group(1).replace(",", "").replace("+", ""));
 			Catalog.Item item = mod.catalog.byName(matcher.group(2));
 			if (item == null || moved && change > 0) continue;
+			if (change > 0) gathered(item.id(), change, now);
 			mod.coach().earned(activity, item.name(), change * mod.market.sell(item.id(), item.name()), now);
 		}
 	}

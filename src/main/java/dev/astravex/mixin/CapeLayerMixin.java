@@ -2,7 +2,9 @@ package dev.astravex.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.astravex.PlayerSize;
+import dev.astravex.extra.Buddy;
 import dev.astravex.extra.Capes;
+import dev.astravex.extra.Hats;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -22,6 +24,9 @@ abstract class CapeLayerMixin extends RenderLayer<AvatarRenderState, PlayerModel
 
 	@Inject(method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/AvatarRenderState;FF)V", at = @At("HEAD"))
 	private void astravex$wings(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state, float yaw, float pitch, CallbackInfo info) {
-		if (PlayerSize.isSelf(state.id)) Capes.drawWings(pose, collector, light, state, getParentModel().body);
+		if (!PlayerSize.isSelf(state.id)) return;
+		Capes.drawWings(pose, collector, light, state, getParentModel().body);
+		Hats.draw(pose, collector, light, state, getParentModel().head);
+		Buddy.draw(pose, collector, light, state, getParentModel().body);
 	}
 }

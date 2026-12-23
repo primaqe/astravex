@@ -2,8 +2,6 @@ package dev.astravex.feature;
 
 import dev.astravex.game.Text;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
 import java.util.function.ToDoubleFunction;
 import java.util.regex.Matcher;
@@ -13,8 +11,6 @@ import java.util.regex.Pattern;
 public final class PetXp {
 	private static final Pattern NAME = Pattern.compile("\\[Lvl ([\\d,]+)] (?:\\[.*?] )?(.+)");
 	private static final Pattern XP = Pattern.compile("([\\d,.]+[kKmM]?)/([\\d,.]+[kKmM]?) XP.*");
-	private static final long WINDOW_MS = 10 * 60_000;
-	private static final long PAUSE_MS = 90_000;
 	private static final int MOST_CANDY = 10;
 
 	/** @param xp what one gives */
@@ -27,15 +23,11 @@ public final class PetXp {
 	public record Offer(String id, int count, double price) {
 	}
 
-	private record Gain(long time, double xp) {
-	}
-
 	private String name = "";
 	private int level;
 	private double have;
 	private double need;
-	private final Deque<Gain> gains = new ArrayDeque<>();
-	private long since;
+	private final Rate rate = new Rate();
 
 	/** @param lines what stands below "Pet:" */
 	public void read(List<String> lines, long now) {
@@ -51,21 +43,10 @@ public final class PetXp {
 		double newNeed = xp.matches() ? Text.number(xp.group(2)) : 0;
 		boolean same = newName.equals(name) && newLevel >= level && newLevel - level < 3;
 		if (!same) {
-			gains.clear();
-			since = now;
+			rate.reset(now);
 		} else {
-			double gain = newLevel == level ? newHave - have : Math.max(0, need - have) + newHave;
-			// After a break the old speed says nothing.
-			if (gain > 0 && !gains.isEmpty() && now - gains.getLast().time > PAUSE_MS) {
-				gains.clear();
-				since = now;
-			}
-			if (gain > 0) {
-				if (gains.isEmpty()) since = Math.max(since, now - 30_000);
-				gains.add(new Gain(now, gain));
-			}
+			rate.add(newLevel == level ? newHave - have : Math.max(0, need - have) + newHave, now);
 		}
-		while (!gains.isEmpty() && now - gains.getFirst().time > WINDOW_MS) since = gains.removeFirst().time;
 		name = newName;
 		level = newLevel;
 		have = newHave;
@@ -95,8 +76,7 @@ public final class PetXp {
 
 	/** @return -1 while there is too little to go by */
 	public double perHour(long now) {
-		if (gains.size() < 2 || now - since < 20_000 || now - gains.getLast().time > PAUSE_MS) return -1;
-		return gains.stream().mapToDouble(Gain::xp).sum() / (now - since) * 3_600_000;
+		return rate.perHour(now);
 	}
 
 	/** @param price of one item, 0 or less if unknown @return the cheapest candy that is enough, or null */

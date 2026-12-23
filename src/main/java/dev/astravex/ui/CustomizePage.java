@@ -2,8 +2,10 @@ package dev.astravex.ui;
 
 import dev.astravex.Astravex;
 import dev.astravex.Style;
+import dev.astravex.extra.Buddy;
 import dev.astravex.extra.Capes;
 import dev.astravex.extra.Extras;
+import dev.astravex.extra.Hats;
 import dev.astravex.extra.Outfits;
 import dev.astravex.extra.Skins;
 import dev.astravex.game.Catalog;
@@ -129,6 +131,9 @@ final class CustomizePage extends Page {
 		Style.Pet pet = style.pet;
 		Style.View view = style.view;
 		Style.Cape cape = style.cape;
+		Style.Hat hat = style.hat;
+		Style.Glint glint = style.glint;
+		Style.Buddy buddy = style.buddy;
 		List<String> capes = Capes.capes();
 		List<String> wings = Capes.wings();
 		List<Option> outfits = new ArrayList<>();
@@ -168,18 +173,34 @@ final class CustomizePage extends Page {
 				new Feature("Giant camera", "The F5 view moves back with your player size", () -> view.on, on -> view.on = on, List.of(
 						new Toggle("Follow my player size", () -> view.follow, on -> view.follow = on),
 						slider("Distance", 0.3, 4, 0.1, () -> view.distance, value -> view.distance = value, "%.1fx"))),
-				new Feature("Cape and wings", "The mod's designs or your own pictures", () -> cape.on, on -> cape.on = on, List.of(
+				new Feature("Cape and wings", "Still or moving designs, your own pictures and GIFs", () -> cape.on, on -> cape.on = on, List.of(
 						new Choice("Cape", capes, () -> Math.max(0, capes.indexOf(cape.cape)), value -> cape.cape = capes.get(value)),
 						new Hue("Color of the plain cape", () -> cape.capeColor, value -> cape.capeColor = value),
+						slider("Speed of moving capes", 0, 3, 0.1, () -> cape.speed, value -> cape.speed = value, "%.1fx"),
 						new Choice("Wings", wings, () -> Math.max(0, wings.indexOf(cape.wings)), value -> cape.wings = wings.get(value)),
 						new Hue("Color of the wings", () -> cape.wingColor, value -> cape.wingColor = value),
 						slider("Size of the wings", 0.4, 2.5, 0.05, () -> cape.wingSize, value -> cape.wingSize = value, "%.2fx"),
 						slider("Flapping", 0, 2, 0.1, () -> cape.flap, value -> cape.flap = value, "%.1fx"),
-						new Button(() -> "Your pictures (PNG or JPG)", "Folder", CustomizePage::openPictures),
+						new Button(() -> "Your pictures (PNG, JPG, GIF)", "Folder", CustomizePage::openPictures),
 						new Button(() -> "Added a picture?", "Reload", () -> {
 							Capes.reload();
 							build();
 						}))),
+				new Feature("Hats and halos", "Something on your head", () -> hat.on, on -> hat.on = on, List.of(
+						new Choice("Shape", Hats.KINDS, () -> hat.kind, value -> hat.kind = value),
+						new Hue("Color", () -> hat.color, value -> hat.color = value),
+						new Hue("Gems and bands", () -> hat.second, value -> hat.second = value),
+						new Toggle("Rainbow", () -> hat.rainbow, on -> hat.rainbow = on),
+						slider("Size", 0.4, 2.5, 0.05, () -> hat.size, value -> hat.size = value, "%.2fx"),
+						slider("Height", -0.2, 0.8, 0.02, () -> hat.height, value -> hat.height = value, "%+.2f"))),
+				new Feature("Enchantment glint", "The shine of enchanted items in your color", () -> glint.on, on -> glint.on = on, List.of(
+						new Hue("Color", () -> glint.color, value -> glint.color = value),
+						new Toggle("Rainbow", () -> glint.rainbow, on -> glint.rainbow = on),
+						slider("Speed", 0, 4, 0.1, () -> glint.speed, value -> glint.speed = value, "%.1fx"))),
+				new Feature("Shoulder buddy", "A small copy of your pet sits on your shoulder", () -> buddy.on, on -> buddy.on = on, List.of(
+						new Choice("Shoulder", List.of("Left", "Right"), () -> buddy.side, value -> buddy.side = value),
+						slider("Size", 0.4, 2.5, 0.05, () -> buddy.size, value -> buddy.size = value, "%.2fx"),
+						new Button(() -> Buddy.there() ? "Your pet is there" : "Summon a pet to see it", "Hide pet", () -> pet.on = pet.hide = true))),
 				new Feature("Emotes", "Hold B, choose one and see yourself dance", () -> style.emotes.on, on -> style.emotes.on = on, List.of(
 						new Toggle("Turn the camera to see me", () -> style.emotes.camera, on -> style.emotes.camera = on))),
 				new Feature("Item inspect", "Hold H to turn the item in your hand", () -> style.inspect.on, on -> style.inspect.on = on, List.of(
@@ -193,6 +214,10 @@ final class CustomizePage extends Page {
 		Style.Board board = style.board;
 		Style.Tooltips tooltips = style.tooltips;
 		Style.Island island = style.island;
+		Style.Menu menu = style.menu;
+		Style.Locks locks = style.locks;
+		Style.Goals goals = style.goals;
+		List<String> menus = Capes.menus();
 		List<Option> wheel = new ArrayList<>();
 		while (style.wheel.entries.size() < 8) style.wheel.entries.add(new Style.Shortcut("", ""));
 		for (int i = 0; i < 8; i++) {
@@ -214,6 +239,32 @@ final class CustomizePage extends Page {
 						}),
 						new Choice("Background", List.of("Galaxy", "Dark", "Blur", "Clear"), () -> theme.background, value -> theme.background = value),
 						slider("Panel darkness", 0.2, 1, 0.05, () -> theme.panels, value -> theme.panels = value, "%.2f"))),
+				new Feature("Menu themes", "Your colors and a picture behind chests", () -> menu.on, on -> menu.on = on, List.of(
+						new Choice("Picture", menus, () -> Math.max(0, menus.indexOf(menu.picture)), value -> menu.picture = menus.get(value)),
+						new Hue("Color without a picture", () -> menu.color, value -> menu.color = value),
+						slider("Darkness", 0, 0.9, 0.05, () -> menu.dark, value -> menu.dark = value, "%.2f"),
+						slider("Slots", 0, 0.4, 0.02, () -> menu.cells, value -> menu.cells = value, "%.2f"),
+						new Toggle("My inventory too", () -> menu.inventory, on -> menu.inventory = on),
+						new Button(() -> "Your pictures (PNG or JPG)", "Folder", CustomizePage::openPictures),
+						new Button(() -> "Added a picture?", "Reload", () -> {
+							Capes.reload();
+							build();
+						}))),
+				new Feature("Slot lock", "In your inventory: L locks, hold L to bind", () -> locks.on, on -> locks.on = on, List.of(
+						new Toggle("Slot binding", () -> locks.binding, on -> locks.binding = on),
+						new Toggle("Bound slots can't be emptied either", () -> locks.boundToo, on -> locks.boundToo = on),
+						new Toggle("Also in trades", () -> locks.trade, on -> locks.trade = on),
+						new Toggle("Also in storages", () -> locks.storage, on -> locks.storage = on),
+						slider("Protect after switching", 0, 500, 25, () -> locks.swapDelay, value -> locks.swapDelay = value, "%.0f ms"),
+						slider("Volume", 0, 1, 0.05, () -> locks.sound, value -> locks.sound = value, "%.2f"),
+						new Button(() -> mod.locks().count() + " slots locked or bound", "Reset", () -> mod.locks().reset()))),
+				new Feature("Craft flips", "What sells for more than its parts cost, see /av flips", () -> goals.flips, on -> goals.flips = on, List.of()),
+				new Feature("Collection tracker", "Time to the next tier, see /av collections", () -> goals.collections, on -> goals.collections = on, List.of(
+						new Toggle("Card on the screen", () -> goals.collectionCard, on -> goals.collectionCard = on))),
+				new Feature("Skill goals", "Time to the level you want, see /av skills", () -> goals.skills, on -> goals.skills = on, List.of(
+						new Toggle("Card on the screen", () -> goals.skillCard, on -> goals.skillCard = on))),
+				new Feature("Accessory helper", "The cheapest magical power, see /av accessories", () -> goals.accessories, on -> goals.accessories = on, List.of()),
+				new Feature("Museum helper", "Most XP for your coins, see /av museum", () -> goals.museum, on -> goals.museum = on, List.of()),
 				new Feature("Scoreboard and player list", "A cleaner look with only the lines you want", () -> board.on, on -> board.on = on, List.of(
 						new Toggle("Player list (Tab) too", () -> board.tab, on -> board.tab = on),
 						new Toggle("Date and server", () -> board.date, on -> board.date = on),
@@ -245,6 +296,8 @@ final class CustomizePage extends Page {
 		Style.Ring ring = style.ring;
 		Style.Hits hits = style.hits;
 		Style.Vignette vignette = style.vignette;
+		Style.Buffs buffs = style.buffs;
+		Style.Mana mana = style.mana;
 		return List.of(
 				new Feature("Damage numbers", "Short numbers in your colors, and your record hit", () -> damage.on, on -> damage.on = on, List.of(
 						new Toggle("Shorten them", () -> damage.shorten, on -> damage.shorten = on),
@@ -255,6 +308,15 @@ final class CustomizePage extends Page {
 				new Feature("Cooldown ring", "The held item's ability around your crosshair", () -> ring.on, on -> ring.on = on, List.of(
 						slider("Size", 6, 30, 1, () -> ring.size, value -> ring.size = value, "%.0f"),
 						new Toggle("Flash when it is ready", () -> ring.ready, on -> ring.ready = on))),
+				new Feature("Buff timers", "Potions, orbs and flares next to the hotbar", () -> buffs.on, on -> buffs.on = on, List.of(
+						new Toggle("Potions", () -> buffs.potions, on -> buffs.potions = on),
+						slider("Potions with less than", 1, 240, 1, () -> buffs.below, value -> buffs.below = value, "%.0f min"),
+						new Toggle("Orbs, lanterns and totems", () -> buffs.orbs, on -> buffs.orbs = on),
+						new Toggle("Flares", () -> buffs.flares, on -> buffs.flares = on),
+						new Choice("Side of the hotbar", List.of("Left", "Right"), () -> buffs.side, value -> buffs.side = value))),
+				new Feature("Mana forecast", "How many casts your mana is good for", () -> mana.on, on -> mana.on = on, List.of(
+						slider("Show at or below", 1, 100, 1, () -> mana.below, value -> mana.below = value, "%.0f casts"),
+						new Toggle("Seconds until you run dry", () -> mana.dry, on -> mana.dry = on))),
 				new Feature("Slayer card", "Boss time, bosses to the next level and cost per boss", () -> style.slayer.on, on -> style.slayer.on = on, List.of()),
 				new Feature("Hit feedback", "Sounds, a crosshair flash and a kill streak", () -> hits.on, on -> hits.on = on, List.of(
 						new Choice("Sound", Crosshair.SOUNDS, () -> hits.sound, value -> {

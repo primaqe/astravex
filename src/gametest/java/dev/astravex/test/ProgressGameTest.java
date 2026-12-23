@@ -32,7 +32,7 @@ public class ProgressGameTest implements FabricClientGameTest {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static void list(ClientGameTestContext context, List<String> lines) {
+	static void list(ClientGameTestContext context, List<String> lines) {
 		context.runOnClient(client -> {
 			try {
 				Field field = ClientPacketListener.class.getDeclaredField("listedPlayers");
