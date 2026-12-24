@@ -5,7 +5,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.google.gson.JsonParser;
 import dev.astravex.extra.Auras;
-import dev.astravex.extra.Boxes;
 import dev.astravex.extra.Extras;
 import dev.astravex.extra.Inspect;
 import dev.astravex.extra.Outfits;
@@ -21,7 +20,6 @@ import dev.astravex.ui.Galaxy;
 import dev.astravex.ui.Helpers;
 import dev.astravex.ui.Hud;
 import dev.astravex.ui.MainScreen;
-import dev.astravex.ui.OverlayHud;
 import dev.astravex.ui.SlotLocker;
 import dev.astravex.ui.Tooltips;
 import dev.astravex.ui.WheelScreen;
@@ -61,7 +59,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 public final class AstravexClient implements ClientModInitializer {
@@ -99,11 +96,6 @@ public final class AstravexClient implements ClientModInitializer {
 		KeyMapping wheelKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex.wheel", GLFW.GLFW_KEY_V, category));
 		KeyMapping emoteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex.emotes", GLFW.GLFW_KEY_B, category));
 		KeyMapping inspectKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex.inspect", GLFW.GLFW_KEY_H, category));
-		KeyMapping boxKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex.box", GLFW.GLFW_KEY_J, category));
-		Map<String, KeyMapping> overlayKeys = new java.util.LinkedHashMap<>();
-		for (String name : List.of("overlay", "through", "players", "hostile", "passive", "items", "blocks")) {
-			overlayKeys.put(name, KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex." + name, name.equals("overlay") ? GLFW.GLFW_KEY_K : GLFW.GLFW_KEY_UNKNOWN, category)));
-		}
 		// Only the inventory listens to this one, see SlotLocker.
 		SlotLocker.use(KeyMappingHelper.registerKeyMapping(new KeyMapping("key.astravex.lock", GLFW.GLFW_KEY_L, category)));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -122,7 +114,6 @@ public final class AstravexClient implements ClientModInitializer {
 			if (level.isClientSide()) watcher.onAttack(entity);
 			return InteractionResult.PASS;
 		});
-		HudElementRegistry.addFirst(id("overlay"), (graphics, delta) -> OverlayHud.draw(graphics));
 		HudElementRegistry.addLast(id("hud"), (graphics, delta) -> {
 			if (mod.skyBlock.on()) Hud.draw(graphics, mod, watcher);
 		});
@@ -156,7 +147,6 @@ public final class AstravexClient implements ClientModInitializer {
 			watcher.tick(client);
 			SlotLocker.tick(client.player);
 			Extras.tick(client);
-			Boxes.tick(client);
 			updater.tick(mod.settings().updates, System.currentTimeMillis());
 			if (updater.pollNews()) Hud.notice("Astravex " + updater.offered() + " is here", List.of("Open /avx settings and click Update"), true, mod.settings().sounds);
 			if (mod.skyBlock.on()) {
@@ -171,19 +161,6 @@ public final class AstravexClient implements ClientModInitializer {
 			while (emoteKey.consumeClick()) {
 				if (mod.settings().style.emotes.on && client.player != null) client.gui.setScreen(WheelScreen.emotes(emoteKey));
 			}
-			while (boxKey.consumeClick()) {
-				String said = mod.settings().style.boxes.on && client.gui.screen() == null ? Boxes.look() : null;
-				if (said == null) continue;
-				mod.changed();
-				client.player.sendOverlayMessage(Component.literal(said));
-			}
-			overlayKeys.forEach((name, key) -> {
-				while (key.consumeClick()) {
-					if (client.player == null || client.gui.screen() != null) continue;
-					client.player.sendOverlayMessage(Component.literal(Boxes.press(name)));
-					mod.changed();
-				}
-			});
 			// A quick tap is over before the tick ends.
 			boolean inspect = inspectKey.isDown();
 			while (inspectKey.consumeClick()) inspect = true;

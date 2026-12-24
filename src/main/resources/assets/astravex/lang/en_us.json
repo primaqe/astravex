@@ -4,14 +4,6 @@
 	"key.astravex.wheel": "Quick wheel (hold)",
 	"key.astravex.emotes": "Emotes (hold)",
 	"key.astravex.lock": "Lock or bind a slot (in the inventory)",
-	"key.astravex.inspect": "Look at the held item (press or hold)",
-	"key.astravex.box": "Mark what you look at (on/off)",
-	"key.astravex.overlay": "Overlay on/off",
-	"key.astravex.through": "Overlay through blocks on/off",
-	"key.astravex.players": "Overlay: players on/off",
-	"key.astravex.hostile": "Overlay: hostile mobs on/off",
-	"key.astravex.passive": "Overlay: passive mobs on/off",
-	"key.astravex.items": "Overlay: dropped items on/off",
-	"key.astravex.blocks": "Overlay: ores and blocks on/off",
+	"key.astravex.inspect": "Look at the held item (hold)",
 	"key.category.astravex.main": "Astravex"
 }

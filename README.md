@@ -24,7 +24,6 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 | Gear lab | Compares two setups by the damage you really dealt, and says when the difference may be luck | `/avx lab` |
 | Bestiary | Lists the tiers you are closest to and counts your kills on from there | `/avx bestiary` |
 | Helpers | Open by themselves beside the menu they are about (accessory bag, museum, bestiary, collections, skills, bazaar, storages, forge), or as a card while you stand at the place | `/avx customize` |
-| Overlay | Boxes (3D or 2D), names, health, distance and lines for players, hostile and passive mobs, dropped items, ores and valuable blocks, each with its own color, opacity, thickness and distance. Tick single mobs, names or blocks as well, or press J on what you look at; K switches everything on or off. It marks what you can see; in your own singleplayer world it can also show through blocks | `/avx overlay`, `/avx boxes` |
 | Screen editor | Moves, scales and switches off everything Astravex draws on your screen and beside menus | `/avx edit` |
 | Customize | Looks, interface, fight and world features, each with its own switch (see below) | `/avx customize` |
 

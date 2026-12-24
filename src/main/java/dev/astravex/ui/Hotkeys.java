@@ -12,7 +12,7 @@ import java.util.stream.Stream;
 
 /** The mod's keys. They are the ones from the game's controls, so a change shows in both places. */
 final class Hotkeys {
-	static final List<String> ALL = List.of("open", "find", "wheel", "lock", "emotes", "inspect", "box", "overlay", "through", "players", "hostile", "passive", "items", "blocks");
+	static final List<String> ALL = List.of("open", "find", "wheel", "lock", "emotes", "inspect");
 
 	private Hotkeys() {
 	}
@@ -32,14 +32,6 @@ final class Hotkeys {
 			case "wheel" -> "Quick wheel";
 			case "lock" -> "Slot lock";
 			case "emotes" -> "Emotes";
-			case "box" -> "Mark what you look at";
-			case "overlay" -> "Overlay on or off";
-			case "through" -> "Overlay through blocks";
-			case "players" -> "Overlay: players";
-			case "hostile" -> "Overlay: hostile mobs";
-			case "passive" -> "Overlay: passive mobs";
-			case "items" -> "Overlay: dropped items";
-			case "blocks" -> "Overlay: ores and blocks";
 			default -> "Item inspect";
 		};
 	}
@@ -47,7 +39,7 @@ final class Hotkeys {
 	static String when(KeyMapping key) {
 		if (is(key, "lock")) return "Works in your inventory";
 		if (is(key, "inspect")) return "Press it once, or hold it";
-		return is(key, "wheel") || is(key, "emotes") ? "Hold it" : "Press it";
+		return is(key, "open") || is(key, "find") ? "Press it" : "Hold it";
 	}
 
 	static String name(KeyMapping key) {

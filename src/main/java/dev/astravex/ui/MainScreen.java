@@ -33,10 +33,10 @@ public final class MainScreen extends Screen {
 		MONEY("Economy", "Money", Icon.MONEY), TRADES("Economy", "Trades", Icon.TRADES), FLIPS("Economy", "Craft flips", Icon.FLIPS),
 		GOALS("Progress", "Goals", Icon.GOALS), BESTIARY("Progress", "Bestiary", Icon.BESTIARY),
 		READY("Fights and runs", "Ready check", Icon.READY), LAB("Fights and runs", "Gear lab", Icon.LAB), GHOSTS("Fights and runs", "Ghost runs", Icon.GHOST),
-		SIZE("Looks", "Your player", Icon.SIZE), CUSTOMIZE("Looks", "Customize", Icon.CUSTOMIZE), OVERLAY("Looks", "Overlay", Icon.OVERLAY),
+		SIZE("Looks", "Your player", Icon.SIZE), CUSTOMIZE("Looks", "Customize", Icon.CUSTOMIZE),
 		SETTINGS("", "Settings", Icon.SETTINGS),
-		/** These have no place in the list. */
-		BOXES("", "Chosen mobs and blocks", Icon.OVERLAY),		HELP("", "Commands", Icon.SEARCH), SEARCH("", "Search", Icon.SEARCH);
+		/** These two have no place in the list. */
+		HELP("", "Commands", Icon.SEARCH), SEARCH("", "Search", Icon.SEARCH);
 
 		final String group;
 		final String title;
@@ -115,7 +115,7 @@ public final class MainScreen extends Screen {
 		return Stream.of(Part.values()).filter(part -> switch (part) {
 			case FLIPS -> goals.flips;
 			case GOALS -> goals.collections || goals.skills || goals.accessories || goals.museum;
-			case BOXES, HELP, SEARCH -> false;
+			case HELP, SEARCH -> false;
 			default -> true;
 		}).toList();
 	}
@@ -145,7 +145,7 @@ public final class MainScreen extends Screen {
 	}
 
 	private static boolean hidden(Part part) {
-		return part == Part.BOXES || part == Part.HELP || part == Part.SEARCH;
+		return part == Part.HELP || part == Part.SEARCH;
 	}
 
 	/** Opens a part from anywhere, also from the live view. */
@@ -161,7 +161,7 @@ public final class MainScreen extends Screen {
 	}
 
 	boolean live() {
-		return (last == Part.CUSTOMIZE || last == Part.OVERLAY) && CustomizePage.live() && minecraft.level != null;
+		return last == Part.CUSTOMIZE && CustomizePage.live() && minecraft.level != null;
 	}
 
 	/** The live view leaves the right side free for the game. */
@@ -214,11 +214,9 @@ public final class MainScreen extends Screen {
 			case LAB -> new LabPage(main, mod, watcher);
 			case BESTIARY -> new BestiaryPage(main, mod);
 			case SIZE -> tab == 1 ? new FittingPage(main, mod) : new SizePage(main, mod);
-			case BOXES -> new BoxesPage(main, mod);
 			case HELP -> new HelpPage(main);
 			case SEARCH -> new SearchPage(main, mod, query, parts());
-			case CUSTOMIZE -> new CustomizePage(main, mod, false);
-			case OVERLAY -> new CustomizePage(main, mod, true);
+			case CUSTOMIZE -> new CustomizePage(main, mod);
 			case SETTINGS -> new SettingsPage(main, mod, watcher.updater());
 		};
 	}
