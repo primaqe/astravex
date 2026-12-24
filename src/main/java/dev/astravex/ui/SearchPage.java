@@ -45,7 +45,8 @@ final class SearchPage extends Page {
 		all.addAll(pages);
 		all.addAll(MainScreen.find(mod));
 		all.addAll(GoalsPage.find());
-		all.addAll(new CustomizePage(area, mod).find());
+		all.addAll(new CustomizePage(area, mod, false).find());
+		all.addAll(new CustomizePage(area, mod, true).find());
 		all.addAll(SettingsPage.find(mod));
 		for (HelpPage.Entry entry : HelpPage.COMMANDS) all.add(Found.of("Commands", Icon.CHEVRON, entry.command(), entry.text(), "command", () -> HelpPage.use(entry)));
 		search = new Input(new Area(this.area.x(), toolbarY(), this.area.width(), LINE), "Features, options, commands, items...", Icon.SEARCH, this::search);

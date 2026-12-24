@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.astravex.extra.Boxes;
 import dev.astravex.extra.Extras;
 import dev.astravex.extra.Pets;
 import dev.astravex.extra.SizedPet;
@@ -29,6 +30,7 @@ abstract class EntityRenderDispatcherMixin {
 	@ModifyReturnValue(method = "extractEntity", at = @At("RETURN"))
 	private EntityRenderState astravex$pet(EntityRenderState state, Entity entity, float delta) {
 		Pets.dress(entity, state);
+		if (Boxes.named(entity.getId())) state.nameTag = null;
 		return state;
 	}
 

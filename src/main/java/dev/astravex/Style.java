@@ -3,6 +3,7 @@ package dev.astravex;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** Everything on the Customize page. Each group has its own switch; colors are 0xRRGGBB. */
@@ -12,6 +13,57 @@ public final class Style {
 		public double x = -1;
 		public double y = -1;
 		public float size = 1;
+	}
+
+	/** What is drawn on one kind of thing. */
+	public static final class Group {
+		public boolean on;
+		/** 0 nothing, 1 a box in the world, 2 a frame on the screen. */
+		public int shape = 1;
+		public int color;
+		public float opacity = 1;
+		public float fill = 0.12f;
+		public float width = 2;
+		public float range = 48;
+		public boolean names;
+		public boolean health;
+		public boolean distance;
+		public boolean tracers;
+
+		public Group() {
+			this(0xFFFFFF);
+		}
+
+		Group(int color) {
+			this.color = color;
+		}
+	}
+
+	/** One kind of ore. */
+	public static final class Ore {
+		public boolean on = true;
+		public int color;
+	}
+
+	/** The overlay in the world. The maps lead from an id or a part of a name to a color. */
+	public static final class Boxes {
+		public boolean on = true;
+		/** Only has an effect in the player's own world. */
+		public boolean through = true;
+		/** SkyBlock's characters are players for the game. */
+		public boolean npcs;
+		/** Switches for the ticked mobs and names, and the ticked blocks. */
+		public boolean chosenMobs = true;
+		public boolean chosenBlocks = true;
+		public Group players = new Group(0x6BB5FF);
+		public Group hostile = new Group(0xFF6B6B);
+		public Group passive = new Group(0x7DFF8A);
+		public Group items = new Group(0xFFF06B);
+		public Group blocks = new Group(0x5EEAD4);
+		public Map<String, Ore> ores = new LinkedHashMap<>();
+		public Map<String, Integer> entities = new LinkedHashMap<>();
+		public Map<String, Integer> names = new LinkedHashMap<>();
+		public Map<String, Integer> picked = new LinkedHashMap<>();
 	}
 
 	/** Which helpers appear by themselves where they are of use. */
@@ -478,5 +530,6 @@ public final class Style {
 	public Match match = new Match();
 	public Chat chat = new Chat();
 	public Helpers helpers = new Helpers();
+	public Boxes boxes = new Boxes();
 	public Map<String, Spot> places = new HashMap<>();
 }

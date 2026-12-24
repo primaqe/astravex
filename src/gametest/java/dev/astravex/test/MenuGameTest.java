@@ -183,7 +183,10 @@ public class MenuGameTest implements FabricClientGameTest {
 			context.getInput().scroll(-40);
 			context.waitTicks(3);
 			shot(context, "m-settings-keys");
-			// The second to last row: emotes
+			// Emotes, brought to the place of the second to last row
+			context.getInput().scroll(8);
+			context.waitTicks(3);
+			shot(context, "m-settings-emotes");
 			press(context, button, height - 22 - 28 - 4 - 14);
 			context.getInput().pressKey(GLFW.GLFW_KEY_N);
 			context.waitTicks(2);

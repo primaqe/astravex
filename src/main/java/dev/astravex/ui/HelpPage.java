@@ -52,6 +52,8 @@ public final class HelpPage extends Page {
 			entry("Fights and runs", "ghosts", "Race against your best run"),
 			entry("Fights and runs", "finish", "Sets the finish of a new route here"),
 			entry("Looks", "customize", "Looks and features, on or off"),
+			entry("Looks", "overlay", "Boxes, names, health and lines around you"),
+			entry("Looks", "boxes", "Tick single mobs and blocks to mark"),
 			entry("Looks", "size", "Changes the size of your player model"),
 			entry("Looks", "fitting", "Try on armor, dyes and helmet skins"),
 			new Entry("Looks", "outfit", "<1-6>", "Puts on a saved outfit"),

@@ -5,6 +5,7 @@ import dev.astravex.Style;
 import dev.astravex.extra.ArmorMatch;
 import dev.astravex.extra.Auras;
 import dev.astravex.extra.Buddy;
+import dev.astravex.extra.Boxes;
 import dev.astravex.extra.Capes;
 import dev.astravex.extra.Extras;
 import dev.astravex.extra.Hats;
@@ -46,6 +47,7 @@ import java.util.function.Supplier;
 /** How things look and feel: every feature has a switch, and a click on it shows its options. */
 final class CustomizePage extends Page {
 	private static final List<String> TABS = List.of("Looks", "Interface", "Progress", "Fights", "World");
+	private static final List<String> OVERLAY_TABS = List.of("Players", "Mobs", "Items", "Blocks", "Settings");
 	private static final List<String> SLOTS = List.of("Held", "Head", "Chest", "Legs", "Feet");
 
 	private sealed interface Option {
@@ -61,6 +63,10 @@ final class CustomizePage extends Page {
 	}
 
 	private record Hue(String name, IntSupplier get, IntConsumer set) implements Option {
+	}
+
+	/** Red, green and blue each with a bar of their own. */
+	private record Rgb(String name, IntSupplier get, IntConsumer set) implements Option {
 	}
 
 	private record Words(String name, String hint, Supplier<String> get, Consumer<String> set) implements Option {
@@ -83,6 +89,7 @@ final class CustomizePage extends Page {
 	}
 
 	private static int tab;
+	private static int overlayTab;
 	private static String opened = "";
 	/** The option a search led to, empty for the feature itself, or null. */
 	private static String wanted;
@@ -93,6 +100,8 @@ final class CustomizePage extends Page {
 
 	private final Astravex mod;
 	private final Style style;
+	/** The page of the overlay, made of the same pieces. */
+	private final boolean overlay;
 	/** One map for each tab, from the title of a group to its features. */
 	private List<Map<String, List<Feature>>> features;
 	/** The filled outfit a click on Save would replace, or -1. */
@@ -103,11 +112,14 @@ final class CustomizePage extends Page {
 	private Option dragged;
 	private Area draggedRow;
 	private boolean draggedShade;
+	/** Which of red, green and blue is dragged. */
+	private int draggedPart;
 	private long lastFrame = Util.getMillis();
 	private double seconds;
 
-	CustomizePage(Area area, Astravex mod) {
+	CustomizePage(Area area, Astravex mod, boolean overlay) {
 		super(area);
+		this.overlay = overlay;
 		this.mod = mod;
 		style = mod.settings().style;
 		build();
@@ -122,8 +134,21 @@ final class CustomizePage extends Page {
 
 	/** Putting on an outfit exchanges parts of the style, so the options have to look at the new ones. */
 	private void build() {
-		features = List.of(looks(), interfaces(), progress(), fights(), world());
+		features = overlay ? overlays() : List.of(looks(), interfaces(), progress(), fights(), world());
 		refresh();
+	}
+
+	private List<String> names() {
+		return overlay ? OVERLAY_TABS : TABS;
+	}
+
+	private int shownTab() {
+		return overlay ? overlayTab : tab;
+	}
+
+	private static void choose(boolean overlay, int chosen) {
+		if (overlay) overlayTab = chosen;
+		else tab = chosen;
 	}
 
 	static boolean live() {
@@ -492,6 +517,61 @@ final class CustomizePage extends Page {
 		return groups;
 	}
 
+	// ---- the overlay
+
+	private List<Map<String, List<Feature>>> overlays() {
+		Style.Boxes boxes = style.boxes;
+		Map<String, List<Feature>> players = new LinkedHashMap<>();
+		players.put("Players", List.of(
+				group("Players", "Everyone around you", boxes.players, "players", true, false, List.of(new Toggle("Also SkyBlock's characters", () -> boxes.npcs, on -> boxes.npcs = on)))));
+		Map<String, List<Feature>> mobs = new LinkedHashMap<>();
+		mobs.put("Mobs", List.of(
+				group("Hostile mobs", "Zombies, endermen and all others that attack", boxes.hostile, "hostile", true, false, List.of()),
+				group("Passive mobs", "Animals, villagers and other peaceful ones", boxes.passive, "passive", true, false, List.of())));
+		mobs.put("Only certain ones", List.of(picked("Chosen mobs", "Single kinds or names, each in its own color", 0)));
+		Map<String, List<Feature>> items = new LinkedHashMap<>();
+		items.put("Items", List.of(group("Dropped items", "What lies on the ground", boxes.items, "items", false, false, List.of())));
+		Map<String, List<Feature>> blocks = new LinkedHashMap<>();
+		blocks.put("Blocks", List.of(group("Ores and valuable blocks", "Those switched on below", boxes.blocks, "blocks", false, true, List.of()), picked("Chosen blocks", "Any other block, each in its own color", 1)));
+		blocks.put("Which ones", Boxes.ORES.stream().map(ore -> {
+			Style.Ore set = Boxes.ore(boxes, ore);
+			return new Feature(ore.name(), ore.ids().size() == 1 ? "One block" : ore.ids().size() + " blocks", () -> set.on, on -> set.on = on, List.of(new Rgb("Color", () -> set.color, value -> set.color = value)));
+		}).toList());
+		Map<String, List<Feature>> settings = new LinkedHashMap<>();
+		settings.put("Overlay", List.of(
+				new Feature("Overlay", "Everything on these pages at once", () -> boxes.on, on -> boxes.on = on, List.of(new Hotkey(Hotkeys.get("overlay")))),
+				new Feature("Through blocks", "Works in your own singleplayer world", () -> boxes.through, on -> boxes.through = on, List.of(new Hotkey(Hotkeys.get("through"))))));
+		return List.of(players, mobs, items, blocks, settings);
+	}
+
+	private Feature picked(String name, String text, int list) {
+		Style.Boxes boxes = style.boxes;
+		return new Feature(name, text, () -> list == 0 ? boxes.chosenMobs : boxes.chosenBlocks, on -> {
+			if (list == 0) boxes.chosenMobs = on;
+			else boxes.chosenBlocks = on;
+		}, List.of(
+				new Button(() -> (list == 0 ? boxes.entities.size() + boxes.names.size() : boxes.picked.size()) + " ticked", "Choose", () -> BoxesPage.show(list)),
+				new Hotkey(Hotkeys.get("box"))));
+	}
+
+	/** @param key the hotkey for it @param living whether it has health @param block whether it is no entity */
+	private static Feature group(String name, String text, Style.Group group, String key, boolean living, boolean block, List<Option> more) {
+		List<Option> options = new ArrayList<>();
+		options.add(new Choice("Box", block ? List.of("None", "3D") : List.of("None", "3D", "2D"), () -> group.shape, value -> group.shape = value));
+		if (!block) options.add(new Rgb("Color", () -> group.color, value -> group.color = value));
+		options.add(slider("Opacity", 0.1, 1, 0.05, () -> group.opacity, value -> group.opacity = value, "%.2f"));
+		options.add(slider("Filling", 0, 0.8, 0.02, () -> group.fill, value -> group.fill = value, "%.2f"));
+		options.add(slider("Thickness", 1, 8, 0.5, () -> group.width, value -> group.width = value, "%.1f"));
+		options.add(slider("Distance", 8, block ? 64 : 128, 4, () -> group.range, value -> group.range = value, "%.0fm"));
+		options.add(new Toggle("Name", () -> group.names, on -> group.names = on));
+		if (living) options.add(new Toggle("Health", () -> group.health, on -> group.health = on));
+		options.add(new Toggle("How far away", () -> group.distance, on -> group.distance = on));
+		options.add(new Toggle("Lines to them", () -> group.tracers, on -> group.tracers = on));
+		options.addAll(more);
+		options.add(new Hotkey(Hotkeys.get(key)));
+		return new Feature(name, text, () -> group.on, on -> group.on = on, options);
+	}
+
 	// ---- hand and item looks
 
 	private void ownPlace(int choice) {
@@ -622,7 +702,7 @@ final class CustomizePage extends Page {
 	private void refresh() {
 		rows.clear();
 		clearFields();
-		features.get(tab).forEach((group, list) -> {
+		features.get(shownTab()).forEach((group, list) -> {
 			for (Feature feature : list) {
 				rows.add(new Row(feature == list.getFirst() ? group : null, feature, null));
 				if (feature.name.equals(opened)) feature.options.forEach(option -> rows.add(new Row(null, feature, option)));
@@ -648,12 +728,14 @@ final class CustomizePage extends Page {
 
 	@Override
 	String title() {
-		return "Customize";
+		return overlay ? "Overlay" : "Customize";
 	}
 
 	@Override
 	String subtitle() {
-		return "Click a feature for its options. Only you see any of this";
+		if (!overlay) return "Click a feature for its options. Only you see any of this";
+		if (!style.boxes.on) return "Switched off right now, see Settings";
+		return Boxes.through() ? "Marks what is around you, also through blocks" : "Marks what you can see around you";
 	}
 
 	@Override
@@ -693,8 +775,8 @@ final class CustomizePage extends Page {
 		long now = Util.getMillis();
 		seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
 		lastFrame = now;
-		tabs(graphics, tabs(), TABS, tab, mouseX, mouseY);
-		button(graphics, editButton(), "Edit screen", false, mouseX, mouseY);
+		tabs(graphics, tabs(), names(), shownTab(), mouseX, mouseY);
+		if (!overlay) button(graphics, editButton(), "Edit screen", false, mouseX, mouseY);
 		button(graphics, liveButton(), live ? "Full view" : "Live view", !live, mouseX, mouseY);
 		// Fields that are scrolled away can't be clicked.
 		for (Input input : fields.values()) input.area = new Area(-1, -1, 0, 0);
@@ -702,7 +784,7 @@ final class CustomizePage extends Page {
 
 	@Override
 	boolean clickHeading(double x, double y) {
-		if (editButton().contains(x, y)) {
+		if (!overlay && editButton().contains(x, y)) {
 			Minecraft client = Minecraft.getInstance();
 			client.gui.setScreen(new EditScreen(mod, client.gui.screen()));
 			return true;
@@ -713,9 +795,9 @@ final class CustomizePage extends Page {
 			if (client.gui.screen() instanceof MainScreen screen) screen.layout();
 			return true;
 		}
-		int chosen = tabAt(tabs(), TABS.size(), x, y);
+		int chosen = tabAt(tabs(), names().size(), x, y);
 		if (chosen < 0) return false;
-		tab = chosen;
+		choose(overlay, chosen);
 		toTop();
 		refresh();
 		return true;
@@ -733,6 +815,7 @@ final class CustomizePage extends Page {
 			case Choice option -> option.name;
 			case Toggle option -> option.name;
 			case Hue option -> option.name;
+			case Rgb option -> option.name;
 			case Words option -> option.name;
 			case Button option -> option.name.get();
 			case Outfit ignored -> "";
@@ -768,26 +851,26 @@ final class CustomizePage extends Page {
 		for (int i = 0; i < features.size(); i++) {
 			int in = i;
 			features.get(i).forEach((group, list) -> list.forEach(feature -> {
-				found.add(new SearchPage.Found("Features", Icon.CUSTOMIZE, feature.name, feature.text, TABS.get(in) + " " + group + " " + more(feature.name), feature.get, () -> {
+				found.add(new SearchPage.Found("Features", overlay ? Icon.OVERLAY : Icon.CUSTOMIZE, feature.name, feature.text, names().get(in) + " " + group + " " + (overlay ? "esp highlight boxes tracers " : "") + more(feature.name), feature.get, () -> {
 					feature.set.accept(!feature.get.getAsBoolean());
 					changed();
 				}, () -> open(in, feature, ""), null, 0));
 				for (Option option : feature.options) {
 					// Keys are in the settings; outfits and buttons only have names that change.
 					if (option instanceof Hotkey || option instanceof Outfit || option instanceof Button) continue;
-					found.add(SearchPage.Found.of("Options", Icon.CUSTOMIZE, name(option), feature.name + "  ·  " + TABS.get(in), "", () -> open(in, feature, name(option))));
+					found.add(SearchPage.Found.of("Options", overlay ? Icon.OVERLAY : Icon.CUSTOMIZE, name(option), feature.name + "  ·  " + names().get(in), "", () -> open(in, feature, name(option))));
 				}
 			}));
 		}
 		return found;
 	}
 
-	private static void open(int tab, Feature feature, String option) {
-		CustomizePage.tab = tab;
+	private void open(int tab, Feature feature, String option) {
+		choose(overlay, tab);
 		opened = feature.options.isEmpty() ? "" : feature.name;
 		wanted = option;
 		wantedIn = feature.name;
-		SearchPage.go(MainScreen.Part.CUSTOMIZE, "");
+		SearchPage.go(overlay ? MainScreen.Part.OVERLAY : MainScreen.Part.CUSTOMIZE, "");
 	}
 
 	private static Area control(Area row) {
@@ -803,6 +886,13 @@ final class CustomizePage extends Page {
 	private static Area strip(Area row) {
 		Area control = control(row);
 		return new Area(control.x() + 24, control.y(), control.width() - 24, control.height());
+	}
+
+	/** One of the three bars of a color. */
+	private static Area part(Area row, int part) {
+		Area strip = strip(row);
+		int width = (strip.width() - 12) / 3;
+		return new Area(strip.x() + part * (width + 6), strip.y(), width, strip.height());
 	}
 
 	@Override
@@ -871,6 +961,23 @@ final class CustomizePage extends Page {
 				mark(graphics, strip.x() + Math.round(hsb[0] * strip.width()), strip.y() - 1);
 				mark(graphics, strip.x() + (int) Math.round(shade(hsb) * strip.width()), strip.y() + 9);
 			}
+			case Rgb option -> {
+				int color = option.get.getAsInt();
+				boolean over = new Area(control.x(), control.y(), 18, 18).contains(mouseX, mouseY);
+				Ui.round(graphics, control.x(), control.y(), 18, 18, 5, 0xFF000000 | color);
+				Ui.border(graphics, control.x(), control.y(), 18, 18, 5, over ? 0xFFFFFFFF : 0x50FFFFFF);
+				if (over) tooltip = List.of(Ui.Line.of(Type.BODY, String.format("#%06X", color), Ui.TEXT), Ui.Line.of(Type.SMALL, "Click for the next color", Ui.MUTED));
+				for (int i = 0; i < 3; i++) {
+					Area part = part(inner, i);
+					int shift = 16 - i * 8;
+					int value = color >> shift & 0xFF;
+					Ui.text(graphics, Type.SMALL, List.of("R", "G", "B").get(i), part.x(), part.y() + 1, Ui.MUTED);
+					Ui.right(graphics, Type.SMALL, String.valueOf(value), part.right(), part.y() + 1, Ui.TEXT);
+					// From none to all of this part, together with the others as they are.
+					Ui.gradient(graphics, part.x(), part.y() + 11, part.width(), 6, 0xFF000000 | color & ~(0xFF << shift), 0xFF000000 | color | 0xFF << shift);
+					mark(graphics, part.x() + Math.round(value / 255f * part.width()), part.y() + 9);
+				}
+			}
 			case Words option -> field(graphics, option, control, option.hint, option.get.get(), option.set, mouseX, mouseY);
 			case Outfit option -> {
 				Style.Outfit outfit = Outfits.get(style, option.index);
@@ -931,6 +1038,18 @@ final class CustomizePage extends Page {
 				draggedShade = y > strip.y() + 9;
 				start(option, inner, x);
 			}
+			case Rgb option -> {
+				Area control = control(inner);
+				if (new Area(control.x(), control.y(), 18, 18).contains(x, y)) {
+					option.set.accept(Boxes.COLORS.get((Boxes.COLORS.indexOf(option.get.getAsInt()) + 1) % Boxes.COLORS.size()));
+				} else {
+					int found = -1;
+					for (int i = 0; i < 3; i++) if (x >= part(inner, i).x() - 3 && x <= part(inner, i).right() + 3) found = i;
+					if (found < 0) return false;
+					draggedPart = found;
+					start(option, inner, x);
+				}
+			}
 			case Choice option -> {
 				Area control = control(inner);
 				int count = option.names.size();
@@ -983,6 +1102,11 @@ final class CustomizePage extends Page {
 				boolean gray = hsb[1] < 0.1f || hsb[2] < 0.05f;
 				option.set.accept((gray ? Color.HSBtoRGB(hue, 0.8f, 1) : Color.HSBtoRGB(hue, hsb[1], hsb[2])) & 0xFFFFFF);
 			}
+		} else if (dragged instanceof Rgb option) {
+			Area part = part(draggedRow, draggedPart);
+			int value = (int) Math.round(Math.clamp((x - part.x()) / (double) part.width(), 0, 1) * 255);
+			int shift = 16 - draggedPart * 8;
+			option.set.accept(option.get.getAsInt() & ~(0xFF << shift) | value << shift);
 		} else {
 			return false;
 		}

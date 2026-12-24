@@ -1,6 +1,7 @@
 package dev.astravex.ui;
 
 import dev.astravex.Astravex;
+import dev.astravex.extra.Boxes;
 import dev.astravex.feature.GhostRuns;
 import dev.astravex.feature.ItemIndex;
 import net.minecraft.client.Camera;
@@ -19,6 +20,7 @@ public final class WorldMarks {
 
 	/** Call once per frame while the world is prepared for drawing. */
 	public static void draw(Astravex mod, Camera camera) {
+		Boxes.draw(camera);
 		if (!mod.skyBlock.on()) return;
 		Vec3 eye = camera.position();
 		ItemIndex.Hit chest = Finder.chest();
