@@ -7,7 +7,7 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 | Items | Searches every storage you have opened, opens it on a click and lights up the slot. Leads you to chests on your island | `/avx find <item>` |
 | Crafting | Breaks an item down into everything it needs, uses what you own and picks the cheaper of buying and crafting | `/avx crafting` |
 | Shopping list | Keeps what you still need on the screen and ticks it off as you get it. A recipe's whole list goes on it with one click | `/avx shopping` |
-| Finish item | Lists the enchants, stars, books and gems an item is still missing, the cheapest first | `/avx upgrades` |
+| Finish item | Lists the enchants, stars, books, gems, scrolls and drill parts an item is still missing, the cheapest first. Hold Shift over any item to see the same in its tooltip | `/avx upgrades` |
 | History | What came into your inventory and what left it, when, and from or to where | `/avx history` |
 | Loan book | What you lent and borrowed. Notes it from your last trades and reminds you when the other player is online | `/avx loans` |
 | Tidy up | Finds split stacks and says how many slots you would free | `/avx tidy` |
@@ -23,6 +23,8 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 | Fitting room | Tries any armor, dye or helmet skin on a turning model, with the price of it all | `/avx fitting` |
 | Gear lab | Compares two setups by the damage you really dealt, and says when the difference may be luck | `/avx lab` |
 | Bestiary | Lists the tiers you are closest to and counts your kills on from there | `/avx bestiary` |
+| Helpers | Open by themselves beside the menu they are about (accessory bag, museum, bestiary, collections, skills, bazaar, storages, forge), or as a card while you stand at the place | `/avx customize` |
+| Screen editor | Moves, scales and switches off everything Astravex draws on your screen and beside menus | `/avx edit` |
 | Customize | Looks, interface, fight and world features, each with its own switch (see below) | `/avx customize` |
 
 `/avx` or `/astravex` opens the menu, `/avx help` lists every command. Keys can be set in Options > Controls.
@@ -33,7 +35,7 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 
 | Tab | Features |
 |---|---|
-| Looks | Items: item in hand (place, turn and size, also per item), item looks (name, dye, texture), enchantment glint, swing style, item inspect (hold H). You: capes and wings (still, moving or your own GIF), hats and halos, trails and auras, emotes (hold B), giant camera, name style (colors, icon and glow for your own name). Pets: pet style, shoulder buddy. Plus match my armor (cape, wings, hat, trail, glint and menus take the colors of your armor) and the outfit saver |
+| Looks | Items: item in hand (place, turn and size, also per item), item looks (name, dye, texture), enchantment glint, swing style, item inspect (press H: throw, catch, spin and both sides of the blade). You: capes and wings (still, moving or your own GIF), hats and halos, trails and auras, emotes (hold B), giant camera, name style (colors, icon and glow for your own name). Pets: pet style, shoulder buddy. Plus match my armor (cape, wings, hat, trail, glint and menus take the colors of your armor) and the outfit saver |
 | Interface | Theme, menu themes for chests, better tooltips, slot lock and binding, quick wheel (hold V), scoreboard and player list, event island, big callouts for the messages you choose, clean chat (stacks repeats, shows the time, copies on click, hides spam) |
 | Progress | Collection tracker, skill goals, bestiary tracker, pet XP card, accessory helper, museum helper, craft flips. Your items: history, loan book, item story (since when you have it, what you paid, kills), finish item, shopping list, tidy-up. Money: order watch, sell planner, price jump alert, chest value for dungeon and Kuudra rewards |
 | Fights | Buff timers, mana forecast, Damage numbers and record hit, cooldown ring, slayer card, hit feedback, health warning, combo meter |
@@ -47,6 +49,8 @@ Off at first: name style, match my armor, trails, hit feedback, capes and wings,
 
 **Your own cape or wings:** put a PNG, JPG or GIF (capes only) into `config/astravex/pictures` (there is a button for the folder) and choose it under `Cape and wings`. A cape is 10 wide and 16 high; for wings, draw the right one with the shoulder at the left edge.
 **Search:** the magnifier in the menu, Ctrl+F or `/avx search` finds features, single options, settings, commands, your items and recipes, and a click takes you there.
+
+**Screen editor:** `/avx edit`, or `Edit screen` in Customize and the settings. Drag a part, turn the mouse wheel for its size, use the arrow keys for single steps. Shift places it without snapping.
 
 **Hotkeys:** every key can be changed in the options of its feature, or all of them in `/avx settings`.
 
@@ -72,6 +76,8 @@ Put the jar from the [latest release](https://github.com/primaqe/astravex/releas
 - Match my armor puts your old colors back when you switch it off.
 - Auctions have no sales numbers, so check how often something sells before you craft it for a flip.
 - The bestiary knows an area once you have opened it there. Kills are counted for mobs you hit, or for close ones that die while no other player is near.
+- The pet style finds your pet by its name tag. Tags don't say whose pet it is, so next to somebody with the same one it takes the one that stays with you.
+- The shoulder buddy takes its picture from your pet. For hidden pets and real animals, open your Pets menu once.
 - The pet XP card reads the pet from Hypixel's player list, so its Pet widget has to be on.
 - Commands are only sent when you click something.
 - Prices come from Hypixel's public bazaar API and lb.tricked.pro. Nothing about you is sent, and it can be switched off.

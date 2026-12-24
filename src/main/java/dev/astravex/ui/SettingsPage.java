@@ -129,14 +129,14 @@ final class SettingsPage extends Page {
 		double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
 		lastFrame = now;
 		for (int i = 0; i < knobs.length; i++) knobs[i] = Ui.approach(knobs[i], on(i), seconds, 16);
-		button(graphics, move(), "Move display", false, mouseX, mouseY);
+		button(graphics, move(), "Edit screen", false, mouseX, mouseY);
 	}
 
 	@Override
 	boolean clickHeading(double x, double y) {
 		if (!move().contains(x, y)) return false;
 		Minecraft client = Minecraft.getInstance();
-		client.gui.setScreen(new Hud.MoveScreen(mod, client.gui.screen()));
+		client.gui.setScreen(new EditScreen(mod, client.gui.screen()));
 		return true;
 	}
 

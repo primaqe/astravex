@@ -18,8 +18,6 @@ import dev.astravex.ui.Ui.Icon;
 import dev.astravex.ui.Ui.Type;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -72,22 +70,28 @@ public final class Hud {
 		Style.Callouts style = Extras.style().callouts;
 		double age = (System.currentTimeMillis() - calloutTime) / 1000.0;
 		if (callout == null || !style.on || age > style.seconds) return;
-		double shown = Ui.easeOut(age / 0.18) * Math.clamp((style.seconds - age) / 0.3, 0, 1);
+		drawCallout(graphics, callout, Ui.easeOut(age / 0.18) * Math.clamp((style.seconds - age) / 0.3, 0, 1));
+	}
+
+	private static void drawCallout(GuiGraphicsExtractor graphics, String words, double shown) {
+		Style.Callouts style = Extras.style().callouts;
 		Type type = List.of(Type.TITLE, Type.BIG, Type.HUGE).get(Math.clamp(style.size, 0, 2));
-		Component text = Ui.rich(type, Component.literal(callout), 0xFF000000 | style.color);
+		Component text = Ui.rich(type, Component.literal(words), 0xFF000000 | style.color);
 		int width = Ui.width(text);
 		int x = (graphics.guiWidth() - width) / 2;
 		// Long texts on small screens get smaller, everything else is drawn in its exact size.
 		float scale = Math.min(1, (graphics.guiWidth() - 20f) / width);
 		int alpha = (int) (shown * 255);
 		if (alpha < 8) return;
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(scale < 1 ? 10 : x, Math.round(graphics.guiHeight() * style.height - (1 - shown) * 6));
-		if (scale < 1) graphics.pose().scale(scale, scale);
 		int tall = style.size == 0 ? 9 : style.size == 1 ? 16 : 23;
+		int left = scale < 1 ? 10 : x;
+		int base = Math.round(graphics.guiHeight() * style.height);
+		Layout.begin(graphics, Layout.Part.CALLOUT, new Area(left - 6, base + (int) ((2 - tall) * scale), (int) (width * scale) + 12, (int) ((tall + 8) * scale)));
+		graphics.pose().translate(left, base - Math.round((1 - shown) * 6));
+		if (scale < 1) graphics.pose().scale(scale, scale);
 		Ui.shadow(graphics, -6, 2 - tall, width + 12, tall + 8, (int) (shown * 0x90) << 24);
 		graphics.text(Minecraft.getInstance().font, text, 0, 0, alpha << 24 | 0xFFFFFF, true);
-		graphics.pose().popMatrix();
+		Layout.end(graphics);
 	}
 
 	/** A message in the chat was copied. */
@@ -125,7 +129,7 @@ public final class Hud {
 	}
 
 	public static void draw(GuiGraphicsExtractor graphics, Astravex mod, Watcher watcher) {
-		if (Minecraft.getInstance().gui.screen() instanceof MoveScreen) return;
+		if (Minecraft.getInstance().gui.screen() instanceof EditScreen) return;
 		LocalPlayer self = Minecraft.getInstance().player;
 		if (self != null) ComboMeter.edge(graphics, watcher.health(self, System.currentTimeMillis()));
 		Crosshair.draw(graphics, watcher.cooldown());
@@ -145,6 +149,11 @@ public final class Hud {
 		List<Card> cards = new ArrayList<>();
 		long now = System.currentTimeMillis();
 		LocalPlayer player = Minecraft.getInstance().player;
+		SidePanel.Content here = Minecraft.getInstance().gui.screen() == null ? Helpers.here(mod) : null;
+		if (here != null) {
+			List<Entry> list = here.rows().stream().map(row -> new Entry(row.name(), row.gain().isEmpty() ? row.value() : row.gain() + "  " + row.value())).toList();
+			cards.add(new Card(here.icon(), here.title(), here.value(), Ui.ACCENT_TEXT, list.isEmpty() ? here.hint() : "", null, list));
+		}
 		GhostRuns.Course running = mod.ghosts.running();
 		if (running != null) {
 			double gap = mod.ghosts.gap(player.getX(), player.getY(), player.getZ(), now);
@@ -193,7 +202,7 @@ public final class Hud {
 					(done ? Text.count(collection.have()) + " collected" : Text.count(collection.left()) + " left") + (collection.perHour() > 0 ? "  ·  " + Text.coins(collection.perHour()) + "/h" : "")));
 		}
 		Style.Shopping shopping = mod.settings().style.shopping;
-		if (shopping.on && shopping.card && mod.shopping().left() > 0) {
+		if (shopping.on && shopping.card && mod.shopping().left() > 0 && !Helpers.shopping(mod)) {
 			List<Entry> list = new ArrayList<>();
 			List<ShoppingList.Need> needs = mod.shopping().sorted().stream().filter(need -> !need.done()).toList();
 			int most = Math.max(1, Math.round(shopping.lines));
@@ -216,7 +225,9 @@ public final class Hud {
 	}
 
 	private static void drawCards(GuiGraphicsExtractor graphics, Astravex mod, List<Card> cards) {
+		if (cards.isEmpty()) return;
 		Area place = place(mod, graphics.guiWidth(), graphics.guiHeight(), cards);
+		Layout.begin(graphics, Layout.Part.CARDS, place);
 		int y = place.y();
 		for (Card card : cards) {
 			int x = place.x();
@@ -235,18 +246,31 @@ public final class Hud {
 			if (card.more != null) Ui.text(graphics, Type.SMALL, Ui.trim(Type.SMALL, card.more, WIDTH - 16), x + 8, y + 27, Ui.MUTED);
 			y += card.height() + 4;
 		}
+		Layout.end(graphics);
+	}
+
+	private static int width(Notice notice, int screenWidth) {
+		int width = Ui.width(Type.BOLD, notice.title) + 32;
+		for (String line : notice.lines) width = Math.max(width, Ui.width(Type.BODY, line) + 20);
+		return Math.min(Math.max(150, width), screenWidth - 20);
 	}
 
 	private static void drawNotices(GuiGraphicsExtractor graphics, int y) {
 		long now = System.currentTimeMillis();
 		NOTICES.removeIf(notice -> now - notice.time > NOTICE_MS + notice.lines.size() * 700L);
-		for (Notice notice : NOTICES) {
+		paint(graphics, NOTICES, y, now);
+	}
+
+	private static void paint(GuiGraphicsExtractor graphics, List<Notice> notices, int y, long now) {
+		if (notices.isEmpty()) return;
+		int widest = notices.stream().mapToInt(notice -> width(notice, graphics.guiWidth())).max().orElse(0);
+		int tall = notices.stream().mapToInt(notice -> 29 + notice.lines.size() * 11).sum() - 6;
+		Layout.begin(graphics, Layout.Part.NOTICES, new Area((graphics.guiWidth() - widest) / 2, y, widest, tall));
+		for (Notice notice : notices) {
 			double in = Ui.easeOut((now - notice.time) / 260.0);
 			double out = Math.clamp((notice.time + NOTICE_MS + notice.lines.size() * 700L - now) / 300.0, 0, 1);
 			int color = notice.good ? Ui.ACCENT : Ui.BAD;
-			int width = Ui.width(Type.BOLD, notice.title) + 32;
-			for (String line : notice.lines) width = Math.max(width, Ui.width(Type.BODY, line) + 20);
-			width = Math.min(Math.max(150, width), graphics.guiWidth() - 20);
+			int width = width(notice, graphics.guiWidth());
 			int height = 23 + notice.lines.size() * 11;
 			int x = (graphics.guiWidth() - width) / 2;
 			int top = y - (int) ((1 - in * out) * (height + 20));
@@ -258,70 +282,21 @@ public final class Hud {
 			for (int i = 0; i < notice.lines.size(); i++) Ui.text(graphics, Type.BODY, Ui.trim(Type.BODY, notice.lines.get(i), width - 20), x + 10, top + 20 + i * 11, Ui.MUTED);
 			y += (int) ((height + 6) * in * out);
 		}
+		Layout.end(graphics);
 	}
 
-	/** Lets the player drag the cards around. */
-	static final class MoveScreen extends Screen {
-		private static final List<Card> EXAMPLES = List.of(new Card(Icon.GHOST, "Hub race", "0:42.3", Ui.TEXT, "1.2s ahead of your best"),
-				new Card(Icon.MONEY, "Mining: Dwarven Mines", "12.4M/h", Ui.GOLD, "6.2M in 30m 0s"));
-		private final Astravex mod;
-		private final Screen parent;
-		private boolean dragging;
-		private double grabX;
-		private double grabY;
+	private static final List<Card> EXAMPLES = List.of(new Card(Icon.GHOST, "Hub race", "0:42.3", Ui.TEXT, "1.2s ahead of your best"),
+			new Card(Icon.MONEY, "Mining: Dwarven Mines", "12.4M/h", Ui.GOLD, "6.2M in 30m 0s"));
 
-		MoveScreen(Astravex mod, Screen parent) {
-			super(Component.literal("Move display"));
-			this.mod = mod;
-			this.parent = parent;
-		}
-
-		@Override
-		public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-			graphics.fill(0, 0, width, height, 0x60000000);
-		}
-
-		@Override
-		public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-			super.extractRenderState(graphics, mouseX, mouseY, delta);
-			Ui.center(graphics, Type.BOLD, "Drag the cards where you want them, then press Escape", width / 2, 12, Ui.TEXT);
-			drawCards(graphics, mod, EXAMPLES);
-		}
-
-		@Override
-		public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-			Area area = place(mod, width, height, EXAMPLES);
-			dragging = area.contains(event.x(), event.y());
-			grabX = event.x() - area.x();
-			grabY = event.y() - area.y();
-			return dragging;
-		}
-
-		@Override
-		public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-			if (!dragging) return false;
-			Area area = place(mod, width, height, EXAMPLES);
-			mod.settings().hudX = Math.clamp((event.x() - grabX) / (width - area.width()), 0, 1);
-			mod.settings().hudY = Math.clamp((event.y() - grabY) / (height - area.height()), 0, 1);
-			mod.changed();
-			return true;
-		}
-
-		@Override
-		public boolean mouseReleased(MouseButtonEvent event) {
-			dragging = false;
-			return true;
-		}
-
-		@Override
-		public void onClose() {
-			mod.save();
-			minecraft.gui.setScreen(parent);
-		}
-
-		@Override
-		public boolean isPauseScreen() {
-			return false;
-		}
+	/** Everything at once with made-up contents, for the editor. */
+	static void examples(GuiGraphicsExtractor graphics, Astravex mod) {
+		long now = System.currentTimeMillis();
+		drawCards(graphics, mod, EXAMPLES);
+		SideBoard.example(graphics);
+		Gauges.examples(graphics, mod.settings().style);
+		ComboMeter.example(graphics);
+		drawCallout(graphics, "§eAll blood mobs are out", 1);
+		Island.example(graphics);
+		paint(graphics, List.of(new Notice("Ready check", List.of("Notices appear here"), true, now - 1000)), Island.bottom(), now);
 	}
 }

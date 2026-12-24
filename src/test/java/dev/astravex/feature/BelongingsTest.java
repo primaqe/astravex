@@ -26,11 +26,15 @@ class BelongingsTest {
 	private static final ItemHistory.Where CHEST = new ItemHistory.Where(ItemHistory.Way.STORAGE, "Ender Chest 2");
 	private static final ItemHistory.Where HUB = new ItemHistory.Where(ItemHistory.Way.WORLD, "Hub");
 	private static Upgrades upgrades;
+	private static dev.astravex.game.Tables tables;
 
 	@BeforeAll
 	static void load() throws IOException {
 		try (InputStreamReader reader = new InputStreamReader(BelongingsTest.class.getResourceAsStream("/assets/astravex/upgrades.json"), StandardCharsets.UTF_8)) {
 			upgrades = Upgrades.load(reader);
+		}
+		try (InputStreamReader reader = new InputStreamReader(BelongingsTest.class.getResourceAsStream("/assets/astravex/progress.json"), StandardCharsets.UTF_8)) {
+			tables = dev.astravex.game.Tables.load(reader);
 		}
 	}
 
@@ -181,7 +185,7 @@ class BelongingsTest {
 				"ENCHANTMENT_SHARPNESS_7", bazaar(5e7, 4e7), "ENCHANTMENT_SMITE_7", bazaar(3e6, 2e6), "ENCHANTMENT_ULTIMATE_WISE_5", bazaar(2e6, 1e6), "ENCHANTMENT_ULTIMATE_CHIMERA_5", bazaar(5e8, 4e8), "ESSENCE_WITHER", bazaar(4000, 3000)));
 		prices.put("FIRST_MASTER_STAR", auction(2e7));
 		Market market = new Market(new Catalog(), prices);
-		FinishItem finish = new FinishItem(upgrades, market, new CraftPlanner(Map.of(), market), new Catalog());
+		FinishItem finish = new FinishItem(upgrades, tables, market, new CraftPlanner(Map.of(), market), new Catalog());
 		CompoundTag tag = new CompoundTag();
 		assertFalse(finish.knows(tag));
 		assertTrue(finish.steps(tag).isEmpty());
@@ -202,6 +206,36 @@ class BelongingsTest {
 		FinishItem.Step star = steps.stream().filter(step -> step.name().equals("Star 5")).findFirst().orElseThrow();
 		assertEquals(1500 * 4000, star.cost());
 		assertEquals(Map.of("ESSENCE_WITHER", 1500L), star.shopping());
+	}
+
+	private static List<String> missing(String id, java.util.function.Consumer<CompoundTag> change) {
+		Map<String, Market.Price> prices = new HashMap<>();
+		for (String one : List.of("ENCHANTMENT_ENDER_SLAYER_6", "TALISMAN_ENRICHMENT_MAGIC_FIND", "GOBLIN_OMELETTE", "SIL_EX")) prices.put(one, bazaar(5, 4));
+		Market market = new Market(catalog("TALISMAN_ENRICHMENT_MAGIC_FIND", "Magic Find Enrichment", "SIL_EX", "Sil-Ex"), prices);
+		CompoundTag tag = new CompoundTag();
+		tag.putString("id", id);
+		change.accept(tag);
+		return new FinishItem(upgrades, tables, market, new CraftPlanner(Map.of(), market), catalog("TALISMAN_ENRICHMENT_MAGIC_FIND", "Magic Find Enrichment", "SIL_EX", "Sil-Ex")).steps(tag).stream()
+				.flatMap(step -> step.parts().keySet().stream()).toList();
+	}
+
+	@Test
+	void specialUpgradesOnlyShowWhereTheyFit() {
+		List<String> hyperion = missing("HYPERION", tag -> {
+			net.minecraft.nbt.ListTag scrolls = new net.minecraft.nbt.ListTag();
+			scrolls.add(net.minecraft.nbt.StringTag.valueOf("IMPLOSION_SCROLL"));
+			tag.put("ability_scroll", scrolls);
+		});
+		assertTrue(hyperion.containsAll(List.of("WITHER_SHIELD_SCROLL", "SHADOW_WARP_SCROLL", "BOOK_OF_STATS", "ENDSTONE_IDOL")), hyperion.toString());
+		assertFalse(hyperion.contains("IMPLOSION_SCROLL") || hyperion.contains("SIL_EX") || hyperion.contains("TRANSMISSION_TUNER"), hyperion.toString());
+		assertTrue(missing("ASPECT_OF_THE_VOID", tag -> tag.putInt("ethermerge", 1)).contains("TRANSMISSION_TUNER"));
+		assertFalse(missing("ASPECT_OF_THE_VOID", tag -> tag.putInt("ethermerge", 1)).contains("ETHERWARP_CONDUIT"));
+		List<String> drill = missing("DIVAN_DRILL", tag -> tag.putString("drill_part_engine", "amber_polished_drill_engine"));
+		assertTrue(drill.containsAll(List.of("SIL_EX", "PERFECTLY_CUT_FUEL_TANK", "GOBLIN_OMELETTE", "POLARVOID_BOOK", "DIVAN_POWDER_COATING")), drill.toString());
+		assertFalse(drill.contains("AMBER_POLISHED_DRILL_ENGINE"), drill.toString());
+		String artifact = tables.accessories.entrySet().stream().filter(entry -> entry.getValue().t() == 4).findFirst().orElseThrow().getKey();
+		assertEquals(java.util.Set.of("RECOMBOBULATOR_3000", "TALISMAN_ENRICHMENT_MAGIC_FIND"), java.util.Set.copyOf(missing(artifact, tag -> {
+		})));
 	}
 
 	// ---- money

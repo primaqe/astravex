@@ -125,13 +125,21 @@ public class LooksGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			shot(context, "l-hand");
 			context.getInput().holdKey(GLFW.GLFW_KEY_H);
-			context.waitTicks(16);
-			shot(context, "l-inspect-1");
-			context.waitTicks(22);
-			shot(context, "l-inspect-2");
-			context.getInput().releaseKey(GLFW.GLFW_KEY_H);
-			context.waitTicks(20);
+			for (int i = 0; i < 16; i++) {
+				context.waitTicks(i == 0 ? 2 : 3);
+				shot(context, "l-inspect-" + i);
+				// A short press is enough for all of it.
+				if (i == 0) context.getInput().releaseKey(GLFW.GLFW_KEY_H);
+			}
+			context.waitTicks(40);
+			expect(!context.computeOnClient(client -> dev.astravex.extra.Inspect.playing()), "the inspect doesn't end");
 			shot(context, "l-inspect-end");
+			context.getInput().pressKey(GLFW.GLFW_KEY_H);
+			context.waitTicks(6);
+			expect(context.computeOnClient(client -> dev.astravex.extra.Inspect.playing()), "the inspect didn't start");
+			context.getInput().pressKey(options -> options.keyAttack);
+			context.waitTicks(3);
+			expect(!context.computeOnClient(client -> dev.astravex.extra.Inspect.playing()), "fighting has to end the inspect");
 
 			// ---- outfits: save, change, put on again
 			command(context, "/avx customize");

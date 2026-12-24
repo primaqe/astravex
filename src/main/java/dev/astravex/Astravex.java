@@ -72,7 +72,7 @@ public final class Astravex {
 		this.market = market;
 		this.planner = new CraftPlanner(recipes, market);
 		this.upgrades = upgrades;
-		this.finisher = new FinishItem(upgrades, market, planner, catalog);
+		this.finisher = new FinishItem(upgrades, tables, market, planner, catalog);
 		this.folder = folder;
 		sharedFile = new JsonFile<>(folder.resolve("shared.json"), SharedData.class);
 		SharedData loaded = sharedFile.read(d -> d.settings != null && d.alerts != null && d.courses != null && d.labA != null && d.labB != null);

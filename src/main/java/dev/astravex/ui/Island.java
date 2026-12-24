@@ -61,12 +61,22 @@ public final class Island {
 
 	/** @return where free space starts below it */
 	static int bottom() {
-		return width == 0 ? 10 : (int) Math.round(top + height) + 7;
+		Area area = Layout.area(Layout.Part.ISLAND);
+		return width == 0 || area == null || Layout.moved(Layout.Part.ISLAND) ? 10 : area.bottom() + 7;
 	}
 
 	static void draw(GuiGraphicsExtractor graphics) {
+		draw(graphics, false);
+	}
+
+	/** For the editor: also while it is off or has nothing to tell. */
+	static void example(GuiGraphicsExtractor graphics) {
+		draw(graphics, true);
+	}
+
+	private static void draw(GuiGraphicsExtractor graphics, boolean always) {
 		Style.Island style = Extras.style().island;
-		if (!style.on) {
+		if (!style.on && !always) {
 			width = 0;
 			return;
 		}
@@ -74,6 +84,7 @@ public final class Island {
 		MESSAGES.removeIf(message -> message.until < now);
 		Message message = MESSAGES.isEmpty() ? null : MESSAGES.getLast();
 		Calendar.Event event = message == null ? event(style, now) : null;
+		if (message == null && event == null && always) message = new Message(Icon.CRAFT, "Forge finished", "Refined Mithril", 0);
 		if (message == null && event == null) {
 			width = 0;
 			return;
@@ -109,6 +120,7 @@ public final class Island {
 		int h = (int) Math.round(height);
 		int x = (graphics.guiWidth() - w) / 2;
 		int y = (int) Math.round(top);
+		Layout.begin(graphics, Layout.Part.ISLAND, new Area(x, y, w, h));
 		Ui.shadow(graphics, x, y, w, h, 0x80000000);
 		Ui.round(graphics, x, y, w, h, Math.min(11, h / 2), 0xF0050508);
 		Ui.border(graphics, x, y, w, h, Math.min(11, h / 2), message == null ? 0x30FFFFFF : Ui.alpha(icon.color, 0xA0));
@@ -123,5 +135,6 @@ public final class Island {
 			Ui.text(graphics, Type.BODY, Ui.trim(Type.BODY, message.text, w - 36), x + 28, y + 18, Ui.MUTED);
 		}
 		graphics.disableScissor();
+		Layout.end(graphics);
 	}
 }

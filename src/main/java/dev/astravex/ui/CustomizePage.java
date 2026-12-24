@@ -3,12 +3,15 @@ package dev.astravex.ui;
 import dev.astravex.Astravex;
 import dev.astravex.Style;
 import dev.astravex.extra.ArmorMatch;
+import dev.astravex.extra.Auras;
 import dev.astravex.extra.Buddy;
 import dev.astravex.extra.Capes;
 import dev.astravex.extra.Extras;
 import dev.astravex.extra.Hats;
+import dev.astravex.extra.Inspect;
 import dev.astravex.extra.NameTags;
 import dev.astravex.extra.Outfits;
+import dev.astravex.extra.Pets;
 import dev.astravex.extra.Skins;
 import dev.astravex.game.Catalog;
 import dev.astravex.game.Items;
@@ -186,8 +189,10 @@ final class CustomizePage extends Page {
 						slider("Speed", 0.2, 2, 0.05, () -> swing.speed, value -> swing.speed = value, "%.2fx"),
 						new Toggle("Keep the hand still when items update", () -> swing.steady, on -> swing.steady = on),
 						new Button(() -> "See it in the live view", "Swing", CustomizePage::showSwing))),
-				new Feature("Item inspect", Hotkeys.text("inspect", "Hold %s to turn the item in your hand"), () -> style.inspect.on, on -> style.inspect.on = on, List.of(
+				new Feature("Item inspect", Hotkeys.text("inspect", "Press %s to flip and spin your weapon like a knife"), () -> style.inspect.on, on -> style.inspect.on = on, List.of(
 						new Hotkey(Hotkeys.get("inspect")),
+						new Choice("Movement", Inspect.KINDS, () -> style.inspect.kind, value -> style.inspect.kind = value),
+						new Toggle("Sounds", () -> style.inspect.sounds, on -> style.inspect.sounds = on),
 						slider("Speed", 0.2, 4, 0.1, () -> style.inspect.speed, value -> style.inspect.speed = value, "%.1fx"),
 						slider("Size", 0.5, 2, 0.05, () -> style.inspect.size, value -> style.inspect.size = value, "%.2fx")))));
 		groups.put("You", List.of(
@@ -211,8 +216,8 @@ final class CustomizePage extends Page {
 						new Toggle("Rainbow", () -> hat.rainbow, on -> hat.rainbow = on),
 						slider("Size", 0.4, 2.5, 0.05, () -> hat.size, value -> hat.size = value, "%.2fx"),
 						slider("Height", -0.2, 0.8, 0.02, () -> hat.height, value -> hat.height = value, "%+.2f"))),
-				new Feature("Trails and auras", "Particles around you that only you see", () -> trail.on, on -> trail.on = on, List.of(
-						new Choice("Shape", List.of("Trail", "Halo", "Orbit", "Ring"), () -> trail.kind, value -> trail.kind = value),
+				new Feature("Trails and auras", "Lights around you that only you see, with any particle setting", () -> trail.on, on -> trail.on = on, List.of(
+						new Choice("Shape", Auras.KINDS, () -> trail.kind, value -> trail.kind = value),
 						new Toggle("Rainbow", () -> trail.rainbow, on -> trail.rainbow = on),
 						new Hue("Color", () -> trail.color, value -> trail.color = value),
 						slider("Size", 0.3, 2, 0.05, () -> trail.size, value -> trail.size = value, "%.2f"))),
@@ -238,11 +243,12 @@ final class CustomizePage extends Page {
 				new Feature("Pet style", "Scale your pet, hide it or let it glow", () -> pet.on, on -> pet.on = on, List.of(
 						slider("Size", 0.3, 5, 0.1, () -> pet.size, value -> pet.size = value, "%.1fx"),
 						new Toggle("Glow in its rarity color", () -> pet.glow, on -> pet.glow = on),
-						new Toggle("Hide it", () -> pet.hide, on -> pet.hide = on))),
+						new Toggle("Hide it", () -> pet.hide, on -> pet.hide = on),
+						new Button(() -> Pets.found() ? "Your pet was found" : "No pet of yours is near", "Pets", () -> MainScreen.run("pets")))),
 				new Feature("Shoulder buddy", "A small copy of your pet sits on your shoulder", () -> buddy.on, on -> buddy.on = on, List.of(
 						new Choice("Shoulder", List.of("Left", "Right"), () -> buddy.side, value -> buddy.side = value),
 						slider("Size", 0.4, 2.5, 0.05, () -> buddy.size, value -> buddy.size = value, "%.2fx"),
-						new Button(() -> Buddy.there() ? "Your pet is there" : "Summon a pet to see it", "Hide pet", () -> pet.on = pet.hide = true)))));
+						new Button(() -> Buddy.there() ? "Your pet is there" : "Summon a pet and open /pets once", "Hide pet", () -> pet.on = pet.hide = true)))));
 		groups.put("Whole looks", List.of(
 				new Feature("Match my armor", "Everything you have switched on gets the colors of your armor", () -> match.on, on -> match.on = on, List.of(
 						new Button(() -> "Changed a color since?", "Match", ArmorMatch::again),
@@ -270,7 +276,6 @@ final class CustomizePage extends Page {
 		List<Option> calls = new ArrayList<>(List.of(
 				new Choice("Size", List.of("Small", "Large", "Huge"), () -> callouts.size, value -> callouts.size = value),
 				slider("Seconds", 0.5, 8, 0.1, () -> callouts.seconds, value -> callouts.seconds = value, "%.1f"),
-				slider("Height on the screen", 0.1, 0.9, 0.01, () -> callouts.height, value -> callouts.height = value, "%.2f"),
 				new Hue("Color", () -> callouts.color, value -> callouts.color = value),
 				new Toggle("Sound", () -> callouts.sound, on -> callouts.sound = on),
 				new Button(() -> "See it in the live view", "Test", () -> Hud.callout("§eAll blood mobs are out"))));
@@ -372,7 +377,21 @@ final class CustomizePage extends Page {
 				new Feature("Bestiary tracker", "Counts your kills to the next tier, see /avx bestiary", () -> style.bestiary.on, on -> style.bestiary.on = on, List.of(
 						new Toggle("Card on the screen", () -> style.bestiary.card, on -> style.bestiary.card = on))),
 				new Feature("Pet XP card", "Time and candy to the next level. Needs the pet in Hypixel's player list", () -> style.petCard.on, on -> style.petCard.on = on, List.of())));
+		Style.Helpers helpers = style.helpers;
 		groups.put("Helpers", List.of(
+				new Feature("Helpers where you need them", "Each opens by itself beside its menu or at its place", () -> helpers.on, on -> helpers.on = on, List.of(
+						new Toggle("Accessory helper in the accessory bag", () -> helpers.accessories, on -> helpers.accessories = on),
+						new Toggle("Museum helper in the museum", () -> helpers.museum, on -> helpers.museum = on),
+						new Toggle("Closest tiers in the bestiary", () -> helpers.bestiary, on -> helpers.bestiary = on),
+						new Toggle("Closest tiers in the collections", () -> helpers.collections, on -> helpers.collections = on),
+						new Toggle("Skill goals in the skill menu", () -> helpers.skills, on -> helpers.skills = on),
+						new Toggle("Your orders in the bazaar", () -> helpers.orders, on -> helpers.orders = on),
+						new Toggle("Shopping list where you buy and craft", () -> helpers.shopping, on -> helpers.shopping = on),
+						new Toggle("Tidy-up in your storages", () -> helpers.storage, on -> helpers.storage = on),
+						new Toggle("Best crafts in the forge", () -> helpers.forge, on -> helpers.forge = on),
+						new Toggle("Also a card when I am at the place", () -> helpers.world, on -> helpers.world = on),
+						slider("Lines beside menus", 3, 15, 1, () -> helpers.lines, value -> helpers.lines = value, "%.0f"),
+						new Button(() -> "Place and size", "Edit", () -> Minecraft.getInstance().gui.setScreen(new EditScreen(mod, Minecraft.getInstance().gui.screen()))))),
 				new Feature("Accessory helper", "The cheapest magical power, see /avx accessories", () -> goals.accessories, on -> goals.accessories = on, List.of()),
 				new Feature("Museum helper", "Most XP for your coins, see /avx museum", () -> goals.museum, on -> goals.museum = on, List.of()),
 				new Feature("Craft flips", "What sells for more than its parts cost, see /avx flips", () -> goals.flips, on -> goals.flips = on, List.of())));
@@ -383,6 +402,8 @@ final class CustomizePage extends Page {
 						new Toggle("Remind me when the player is online", () -> own.reminder, on -> own.reminder = on))),
 				new Feature("Item story", "Since when you have an item, its price and kills", () -> own.story, on -> own.story = on, List.of(
 						new Toggle("Kills with it", () -> own.kills, on -> own.kills = on))),
+				new Feature("Missing upgrades", "Hold Shift over an item to see all of them with their prices", () -> style.tooltips.missing, on -> style.tooltips.missing = on, List.of(
+						new Toggle("Remind me of the key in the tooltip", () -> style.tooltips.hint, on -> style.tooltips.hint = on))),
 				new Feature("Finish this item", "What an item still lacks, see /avx upgrades", () -> own.finish, on -> own.finish = on, List.of()),
 				new Feature("Shopping list", "Ticks itself off, see /avx shopping", () -> style.shopping.on, on -> style.shopping.on = on, List.of(
 						new Toggle("Card on the screen", () -> style.shopping.card, on -> style.shopping.card = on),
@@ -659,6 +680,10 @@ final class CustomizePage extends Page {
 		return new Area(area.x(), toolbarY(), area.width() - 6, 20);
 	}
 
+	private Area editButton() {
+		return new Area(area.right() - 152, area.y() - 2, 70, 17);
+	}
+
 	private Area liveButton() {
 		return new Area(area.right() - 76, area.y() - 2, 70, 17);
 	}
@@ -669,6 +694,7 @@ final class CustomizePage extends Page {
 		seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
 		lastFrame = now;
 		tabs(graphics, tabs(), TABS, tab, mouseX, mouseY);
+		button(graphics, editButton(), "Edit screen", false, mouseX, mouseY);
 		button(graphics, liveButton(), live ? "Full view" : "Live view", !live, mouseX, mouseY);
 		// Fields that are scrolled away can't be clicked.
 		for (Input input : fields.values()) input.area = new Area(-1, -1, 0, 0);
@@ -676,6 +702,11 @@ final class CustomizePage extends Page {
 
 	@Override
 	boolean clickHeading(double x, double y) {
+		if (editButton().contains(x, y)) {
+			Minecraft client = Minecraft.getInstance();
+			client.gui.setScreen(new EditScreen(mod, client.gui.screen()));
+			return true;
+		}
 		if (liveButton().contains(x, y)) {
 			live = !live;
 			Minecraft client = Minecraft.getInstance();
@@ -716,6 +747,7 @@ final class CustomizePage extends Page {
 			case "Slot lock" -> "favorite protect";
 			case "Beautiful SkyBlock" -> "weather night day";
 			case "Item in hand" -> "viewmodel";
+			case "Item inspect" -> "valorant knife xenohunter animation";
 			case "Enchantment glint" -> "shiny";
 			case "Quick wheel" -> "warps shortcuts";
 			case "Item history" -> "lost log";

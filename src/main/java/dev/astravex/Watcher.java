@@ -692,6 +692,11 @@ public final class Watcher {
 			} else {
 				entries = entries(slots);
 			}
+			if (storage.key().startsWith("pets:")) {
+				for (Slot slot : slots) {
+					if (Items.lore(slot.getItem()).stream().anyMatch(line -> line.contains("Click to despawn"))) mod.skyBlock.onPetMenu(Items.name(slot.getItem()));
+				}
+			}
 			// Menus arrive empty and fill a moment later; an empty one that stays is really empty.
 			if (entries.isEmpty() && slots.stream().allMatch(slot -> slot.getItem().isEmpty())) return;
 			if (mod.index().put(storage.key(), storage.label(), storage.command(), null, entries, now)) mod.changed();

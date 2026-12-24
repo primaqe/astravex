@@ -275,7 +275,7 @@ public class LocksGameTest implements FabricClientGameTest {
 			context.waitTicks(8);
 			shot(context, "k-help");
 			context.getInput().setCursorPos(600, 300);
-			context.getInput().scroll(-30);
+			context.getInput().scroll(-80);
 			context.waitTicks(5);
 			shot(context, "k-help-end");
 			click(context, 600, 432);

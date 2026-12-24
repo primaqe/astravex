@@ -4,10 +4,12 @@ import dev.astravex.Astravex;
 import dev.astravex.Style;
 import dev.astravex.extra.Extras;
 import dev.astravex.extra.Skins;
+import dev.astravex.feature.FinishItem;
 import dev.astravex.feature.ItemValue;
 import dev.astravex.game.Items;
 import dev.astravex.game.Market;
 import dev.astravex.game.Text;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -25,8 +27,11 @@ public final class Tooltips {
 	private static final int LABEL = 0x9C9CA8;
 	private static final int COINS = 0xE0BE6C;
 	private static final int STORY = 0xD6D6DE;
+	private static final int DONE = 0x6FE39B;
+	private static final int FAINT = 0x6A6A78;
 
 	private static CustomData known;
+	private static boolean knownAll;
 	private static int knownCount;
 	private static long knownTime;
 	private static List<Component> knownLines = List.of();
@@ -43,22 +48,27 @@ public final class Tooltips {
 		if (!mod.skyBlock.on() || lines.isEmpty()) return;
 		lines.set(0, Skins.name(stack, lines.getFirst()));
 		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-		if (!Extras.style().tooltips.on && !Extras.style().belongings.story || data == null) return;
+		Style.Tooltips style = Extras.style().tooltips;
+		if (!style.on && !style.missing && !Extras.style().belongings.story || data == null) return;
+		boolean all = style.missing && Minecraft.getInstance().hasShiftDown();
 		long now = System.currentTimeMillis();
-		if (data != known || stack.getCount() != knownCount) offset = 0;
-		if (data != known || stack.getCount() != knownCount || now - knownTime > 1000) {
+		if (data != known || stack.getCount() != knownCount || all != knownAll) offset = 0;
+		if (data != known || all != knownAll || stack.getCount() != knownCount || now - knownTime > 1000) {
 			known = data;
+			knownAll = all;
 			knownCount = stack.getCount();
 			knownTime = now;
-			knownLines = describe(mod, stack, data);
+			knownLines = describe(mod, stack, data, all);
 		}
 		lines.addAll(knownLines);
 	}
 
-	private static List<Component> describe(Astravex mod, ItemStack stack, CustomData data) {
+	private static List<Component> describe(Astravex mod, ItemStack stack, CustomData data, boolean all) {
 		Style.Tooltips style = Extras.style().tooltips;
 		String id = Items.id(stack);
 		List<Component> lines = new ArrayList<>();
+		List<FinishItem.Step> missing = style.missing && stack.getCount() == 1 && mod.finisher.knows(data.copyTag()) ? mod.finisher.steps(data.copyTag()) : null;
+		if (all && missing != null) return missing(missing);
 		if (id == null) return lines;
 		if (style.on && style.price) {
 			Market.Price price = mod.market.of(id);
@@ -97,7 +107,26 @@ public final class Tooltips {
 				lines.add(Component.literal(line[0] + ": ").withColor(LABEL).append(Component.literal(line[1]).withColor(STORY)));
 			}
 		}
+		if (style.hint && missing != null && !missing.isEmpty()) {
+			lines.add(Component.literal("Hold Shift: ").withColor(LABEL).append(Component.literal(missing.size() == 1 ? "1 upgrade missing" : missing.size() + " upgrades missing").withColor(STORY)));
+		}
 		if (!lines.isEmpty()) lines.addFirst(Component.empty());
+		return lines;
+	}
+
+	/** Every upgrade that is not on the item yet, the cheapest first. */
+	private static List<Component> missing(List<FinishItem.Step> steps) {
+		List<Component> lines = new ArrayList<>(List.of(Component.empty()));
+		if (steps.isEmpty()) {
+			lines.add(Component.literal("Nothing is missing").withColor(DONE));
+			return lines;
+		}
+		double sum = steps.stream().mapToDouble(FinishItem.Step::cost).filter(cost -> !Double.isNaN(cost)).sum();
+		lines.add(Component.literal(steps.size() + " missing: ").withColor(STORY).append(Component.literal(Text.coins(sum)).withColor(COINS)));
+		for (FinishItem.Step step : steps) {
+			boolean unknown = Double.isNaN(step.cost());
+			lines.add(Component.literal("  " + step.name() + ": ").withColor(LABEL).append(Component.literal(unknown ? "no price" : Text.coins(step.cost())).withColor(unknown ? FAINT : COINS)));
+		}
 		return lines;
 	}
 
@@ -109,7 +138,7 @@ public final class Tooltips {
 	/** Descriptions taller than the screen start at the top and move with the mouse wheel. */
 	public static Vector2ic place(Vector2ic place, int screenHeight, int height) {
 		Style.Tooltips style = Extras.style().tooltips;
-		if (!style.on || !style.scroll || height + 10 <= screenHeight) return place;
+		if (!style.on && !style.missing || !style.scroll || height + 10 <= screenHeight) return place;
 		range = height + 12 - screenHeight;
 		tallTime = System.currentTimeMillis();
 		offset = Math.clamp(offset, 0, range);

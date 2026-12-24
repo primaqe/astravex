@@ -8,14 +8,10 @@ import dev.astravex.Style;
 import dev.astravex.feature.GearLab;
 import dev.astravex.game.Text;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -23,25 +19,13 @@ import net.minecraft.world.phys.Vec3;
 
 import java.awt.Color;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** What the hooks into the game ask: how to draw hands, pets, sky and so on. */
 public final class Extras {
-	private static final Pattern PET = Pattern.compile("\\[Lvl? ?\\d+].*?(\\w{2,16})'s .+");
 	private static Astravex mod;
 	private static Style style = new Style();
 	private static Consumer<Component> actionBar = text -> {
 	};
-
-	private static int petName = -1;
-	private static int petBody = -1;
-	private static int petColor = 0xFFFFFF;
-
-	private static boolean inspecting;
-	private static double inspected;
-	private static double inspectAngle;
-	private static long inspectTime;
 
 	private static boolean saving;
 	private static int slowSeconds;
@@ -76,11 +60,11 @@ public final class Extras {
 	public static void tick(Minecraft client) {
 		ticks++;
 		if (client.level == null || client.player == null) return;
-		if (ticks % 5 == 0) findPet(client);
+		if (ticks % 5 == 0) Pets.tick(client, mod, style);
 		if (ticks % 20 == 0) watchSpeed(client.getFps());
 		if (ticks % 10 == 0 && mod != null && ArmorMatch.tick(client.player, style, dev.astravex.ui.MainScreen.ownTheme())) mod.changed();
 		Emotes.tick(client, client.player);
-		if (style.trail.on && !client.isPaused()) trail(client.level, client.player);
+		if (!client.isPaused()) Auras.tick(client.player, style.trail);
 	}
 
 	// ---- hand
@@ -92,41 +76,20 @@ public final class Extras {
 		return own == null ? style.hand.all : own;
 	}
 
-	/** The held item comes to the middle and turns for as long as the key is held. */
-	public static void inspecting(boolean wanted) {
-		wanted &= style.inspect.on;
-		if (wanted && !inspecting && inspected < 0.05) inspectAngle = 0;
-		inspecting = wanted;
-	}
-
-	/** Moves on once per frame. */
-	private static void inspectFrame() {
-		long now = System.nanoTime();
-		double seconds = Math.min(0.1, (now - inspectTime) / 1e9);
-		inspectTime = now;
-		inspected += ((inspecting ? 1 : 0) - inspected) * (1 - Math.exp(-seconds * 11));
-		if (inspecting) inspectAngle = (inspectAngle + seconds * 70 * style.inspect.speed) % 360;
-	}
-
 	public static void moveHand(InteractionHand hand, ItemStack stack, PoseStack pose) {
-		if (hand == InteractionHand.MAIN_HAND) {
-			inspectFrame();
-			if (inspected > 0.002 && !stack.isEmpty()) pose.translate(-0.42 * inspected, 0.2 * inspected, -0.25 * inspected);
-		}
-		if (!style.hand.on || hand != InteractionHand.MAIN_HAND || stack.isEmpty()) return;
+		if (hand != InteractionHand.MAIN_HAND) return;
+		Inspect.frame(stack);
+		if (stack.isEmpty()) return;
+		Inspect.move(pose);
+		if (!style.hand.on) return;
 		Style.HandPlace place = place(stack);
 		pose.translate(place.x, place.y, place.z);
 	}
 
 	public static void turnHand(InteractionHand hand, ItemStack stack, PoseStack pose) {
-		if (hand == InteractionHand.MAIN_HAND && inspected > 0.002) {
-			// Letting go turns it back the short way.
-			double angle = inspectAngle > 180 && !inspecting ? inspectAngle - 360 : inspectAngle;
-			pose.mulPose(Axis.YP.rotationDegrees((float) (angle * inspected)));
-			float size = (float) (1 + (style.inspect.size - 1) * inspected);
-			pose.scale(size, size, size);
-		}
-		if (!style.hand.on || hand != InteractionHand.MAIN_HAND) return;
+		if (hand != InteractionHand.MAIN_HAND) return;
+		Inspect.turn(pose);
+		if (!style.hand.on) return;
 		Style.HandPlace place = place(stack);
 		pose.mulPose(Axis.XP.rotationDegrees(place.turnX));
 		pose.mulPose(Axis.YP.rotationDegrees(place.turnY));
@@ -171,79 +134,15 @@ public final class Extras {
 		return style.view.on && style.view.follow ? eyeHeight * (PlayerSize.y() - 1) : 0;
 	}
 
-	// ---- trail
+	// ---- colors
 
 	public static int rainbow(double offset) {
 		return Color.HSBtoRGB((float) (System.currentTimeMillis() % 4000 / 4000.0 + offset), 0.6f, 1) & 0xFFFFFF;
 	}
 
-	private static void trail(ClientLevel level, LocalPlayer player) {
-		Style.Trail trail = style.trail;
-		double height = player.getBbHeight() * PlayerSize.y();
-		double wide = Math.max(0.35, Math.max(PlayerSize.x(), PlayerSize.z()) * 0.55);
-		boolean first = Minecraft.getInstance().options.getCameraType().isFirstPerson();
-		double turn = ticks * 0.28;
-		switch (trail.kind) {
-			case 0 -> {
-				if (player.position().distanceToSqr(player.xo, player.yo, player.zo) < 0.001) return;
-				for (int i = 0; i < 3; i++) dust(level, trail, player.getX() + spread(player, wide), player.getY() + 0.1 + player.getRandom().nextDouble() * height * 0.5, player.getZ() + spread(player, wide), i / 3.0);
-			}
-			case 1 -> {
-				// A halo above the own eyes would only be in the way.
-				if (first) return;
-				for (int i = 0; i < 5; i++) circle(level, trail, player, wide, height + 0.35, turn + i * Math.PI * 2 / 5, i / 5.0);
-			}
-			case 2 -> {
-				if (first) return;
-				for (int i = 0; i < 2; i++) circle(level, trail, player, wide + 0.25, height * (0.5 + 0.45 * Math.sin(ticks * 0.07)), turn + i * Math.PI, i / 2.0);
-			}
-			default -> {
-				for (int i = 0; i < 4; i++) circle(level, trail, player, wide + 0.35, 0.08, turn * 0.6 + i * Math.PI / 2, i / 4.0);
-			}
-		}
-	}
-
-	private static double spread(LocalPlayer player, double wide) {
-		return (player.getRandom().nextDouble() - 0.5) * wide;
-	}
-
-	private static void circle(ClientLevel level, Style.Trail trail, LocalPlayer player, double radius, double y, double angle, double hue) {
-		dust(level, trail, player.getX() + Math.cos(angle) * radius, player.getY() + y, player.getZ() + Math.sin(angle) * radius, hue);
-	}
-
-	private static void dust(ClientLevel level, Style.Trail trail, double x, double y, double z, double hue) {
-		level.addParticle(new DustParticleOptions(trail.rainbow ? rainbow(hue) : trail.color, trail.size), x, y, z, 0, 0, 0);
-	}
-
 	// ---- pet
 
-	/** The pet is an invisible armor stand with a head on, next to another one that carries the name. */
-	private static void findPet(Minecraft client) {
-		petName = -1;
-		petBody = -1;
-		if (!style.pet.on && !style.buddy.on || mod == null || !mod.skyBlock.on()) return;
-		if ("".equals(mod.skyBlock.pet())) Buddy.gone();
-		ArmorStand name = null;
-		for (Entity entity : client.level.entitiesForRendering()) {
-			if (!(entity instanceof ArmorStand stand) || stand.getCustomName() == null) continue;
-			Matcher matcher = PET.matcher(Text.plain(stand.getCustomName()));
-			if (matcher.matches() && matcher.group(1).equals(client.player.getGameProfile().name())) name = stand;
-		}
-		if (name == null) return;
-		petName = name.getId();
-		petColor = lastColor(name.getCustomName());
-		double nearest = 4;
-		for (Entity entity : client.level.entitiesForRendering()) {
-			if (!(entity instanceof ArmorStand stand) || stand.getCustomName() != null || stand.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) continue;
-			double distance = stand.distanceToSqr(name);
-			if (distance >= nearest) continue;
-			nearest = distance;
-			petBody = stand.getId();
-			Buddy.seen(stand.getItemBySlot(EquipmentSlot.HEAD));
-		}
-	}
-
-	private static int lastColor(Component text) {
+	static int lastColor(Component text) {
 		int[] color = {0xFFFFFF};
 		text.visit((part, string) -> {
 			if (part.getColor() != null && !string.isBlank()) color[0] = part.getColor().getValue();
@@ -255,15 +154,6 @@ public final class Extras {
 			return java.util.Optional.empty();
 		}, net.minecraft.network.chat.Style.EMPTY);
 		return color[0];
-	}
-
-	public static float petSize(Entity entity) {
-		return style.pet.on && entity.getId() == petBody ? style.pet.size : 1;
-	}
-
-	/** @return an outline color, 0 for none */
-	public static int petGlow(Entity entity) {
-		return style.pet.on && style.pet.glow && entity.getId() == petBody ? 0xFF000000 | petColor : 0;
 	}
 
 	/** Pictures of the player in menus go without it. */
@@ -298,7 +188,7 @@ public final class Extras {
 	}
 
 	public static boolean hidden(Entity entity) {
-		if (style.pet.on && style.pet.hide && (entity.getId() == petBody || entity.getId() == petName)) return true;
+		if (Pets.hidden(entity)) return true;
 		if (!saving()) return false;
 		Player self = Minecraft.getInstance().player;
 		if (entity instanceof Player && entity != self && style.saver.players) {

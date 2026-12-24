@@ -2,6 +2,7 @@ package dev.astravex.feature;
 
 import dev.astravex.game.Catalog;
 import dev.astravex.game.Market;
+import dev.astravex.game.Tables;
 import dev.astravex.game.Text;
 import dev.astravex.game.Upgrades;
 import net.minecraft.nbt.CompoundTag;
@@ -13,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** What can still be added to an item, the cheapest first. */
@@ -24,6 +26,18 @@ public final class FinishItem {
 	private static final Map<String, String> MIXED = Map.of("COMBAT", "JASPER", "DEFENSIVE", "RUBY", "MINING", "JADE", "UNIVERSAL", "JASPER");
 	private static final List<String> QUALITIES = List.of("ROUGH", "FLAWED", "FINE", "FLAWLESS", "PERFECT");
 	private static final String COINS = "COINS";
+	private static final Set<String> NECRON_BLADES = Set.of("NECRON_BLADE", "HYPERION", "VALKYRIE", "SCYLLA", "ASTRAEA");
+	private static final List<String> SCROLLS = List.of("IMPLOSION_SCROLL", "WITHER_SHIELD_SCROLL", "SHADOW_WARP_SCROLL");
+	private static final List<String> OMELETTES = List.of("GOBLIN_OMELETTE", "GOBLIN_OMELETTE_SPICY", "GOBLIN_OMELETTE_PESTO", "GOBLIN_OMELETTE_SUNNY_SIDE", "GOBLIN_OMELETTE_BLUE_CHEESE");
+	private static final String ENRICHMENT = "TALISMAN_ENRICHMENT_";
+	private static final int LEGENDARY = 4;
+	private static final int MYTHIC = 5;
+
+	/** One more level than any book has. */
+	private record Beyond(String enchantment, int level, String item) {
+	}
+
+	private static final List<Beyond> BEYOND = List.of(new Beyond("ender_slayer", 7, "ENDSTONE_IDOL"), new Beyond("scavenger", 6, "GOLDEN_BOUNTY"), new Beyond("frail", 7, "SEVERED_PINCER"));
 
 	/** @param parts what has to be bought @param cost NaN if something of it is not for sale */
 	public record Step(String name, String text, Map<String, Long> parts, double cost) {
@@ -41,19 +55,21 @@ public final class FinishItem {
 	}
 
 	private final Upgrades upgrades;
+	private final Tables tables;
 	private final Market market;
 	private final CraftPlanner planner;
 	private final Catalog catalog;
 
-	public FinishItem(Upgrades upgrades, Market market, CraftPlanner planner, Catalog catalog) {
+	public FinishItem(Upgrades upgrades, Tables tables, Market market, CraftPlanner planner, Catalog catalog) {
 		this.upgrades = upgrades;
+		this.tables = tables;
 		this.market = market;
 		this.planner = planner;
 		this.catalog = catalog;
 	}
 
 	public boolean knows(CompoundTag tag) {
-		return upgrades.items.containsKey(id(tag));
+		return upgrades.items.containsKey(id(tag)) || tables.accessories.containsKey(id(tag));
 	}
 
 	private static String id(CompoundTag tag) {
@@ -73,7 +89,11 @@ public final class FinishItem {
 	public List<Step> steps(CompoundTag tag) {
 		Upgrades.Item item = upgrades.items.get(id(tag));
 		List<Step> steps = new ArrayList<>();
-		if (item == null) return steps;
+		if (item == null) {
+			accessory(steps, tag);
+			sort(steps);
+			return steps;
+		}
 		boolean armor = ARMOR.contains(item.c());
 		if (tag.getIntOr("rarity_upgrades", 0) == 0) add(steps, "Recombobulator 3000", "One rarity higher", Map.of("RECOMBOBULATOR_3000", 1L));
 		if (armor || WEAPONS.contains(item.c())) {
@@ -87,8 +107,80 @@ public final class FinishItem {
 		enchantments(steps, item, tag.getCompoundOrEmpty("enchantments"));
 		stars(steps, item, tag);
 		gems(steps, item, tag.getCompoundOrEmpty("gems"));
-		steps.sort(Comparator.comparing((Step step) -> Double.isNaN(step.cost)).thenComparingDouble(Step::cost));
+		special(steps, item, tag);
+		sort(steps);
 		return steps;
+	}
+
+	private static void sort(List<Step> steps) {
+		steps.sort(Comparator.comparing((Step step) -> Double.isNaN(step.cost)).thenComparingDouble(Step::cost));
+	}
+
+	private void accessory(List<Step> steps, CompoundTag tag) {
+		Tables.Accessory accessory = tables.accessories.get(id(tag));
+		if (accessory == null) return;
+		boolean better = tag.getIntOr("rarity_upgrades", 0) > 0;
+		if (!better) add(steps, "Recombobulator 3000", "One rarity higher", Map.of("RECOMBOBULATOR_3000", 1L));
+		int tier = accessory.t() + (better ? 1 : 0);
+		if (tier < LEGENDARY || tier > MYTHIC || !tag.getStringOr("talisman_enrichment", "").isEmpty()) return;
+		cheapest(catalog.items().stream().map(Catalog.Item::id).filter(id -> id.startsWith(ENRICHMENT) && !id.endsWith("_SWAPPER")).toList())
+				.ifPresent(id -> add(steps, catalog.name(id), "The cheapest enrichment, only one fits", Map.of(id, 1L)));
+	}
+
+	private Optional<String> cheapest(List<String> ids) {
+		return ids.stream().filter(id -> market.of(id) != null).min(Comparator.comparingDouble(planner::price));
+	}
+
+	/** Some books and parts can be used several times. */
+	private void several(List<Step> steps, String id, int used, int most) {
+		if (used < most) add(steps, (most - used > 1 ? most - used + "x " : "") + catalog.name(id), used + " of " + most + " used", Map.of(id, (long) most - used));
+	}
+
+	/** What only fits on a few items. */
+	private void special(List<Step> steps, Upgrades.Item item, CompoundTag tag) {
+		String id = id(tag);
+		String kind = item.c();
+		CompoundTag enchantments = tag.getCompoundOrEmpty("enchantments");
+		if (NECRON_BLADES.contains(id)) {
+			ListTag list = tag.getListOrEmpty("ability_scroll");
+			Set<String> scrolls = new HashSet<>();
+			for (int i = 0; i < list.size(); i++) scrolls.add(list.getStringOr(i, ""));
+			for (String scroll : SCROLLS) {
+				if (!scrolls.contains(scroll)) add(steps, catalog.name(scroll), "All three together make Wither Impact", Map.of(scroll, 1L));
+			}
+		}
+		if (id.equals("ASPECT_OF_THE_END") || id.equals("ASPECT_OF_THE_VOID")) several(steps, "TRANSMISSION_TUNER", tag.getIntOr("tuned_transmission", 0), 4);
+		if (id.equals("ASPECT_OF_THE_VOID") && tag.getIntOr("ethermerge", 0) == 0) add(steps, "Etherwarp", "A merger and a conduit", Map.of("ETHERWARP_MERGER", 1L, "ETHERWARP_CONDUIT", 1L));
+		if (kind.equals("AXE")) several(steps, "WOOD_SINGULARITY", tag.getIntOr("wood_singularity_count", 0), 1);
+		if (kind.equals("FARMING_TOOL")) {
+			several(steps, "FARMING_FOR_DUMMIES", tag.getIntOr("farming_for_dummies_count", 0), 5);
+			several(steps, "OVERCLOCKER_3000", tag.getIntOr("levelable_overclocks", 0), 10);
+		}
+		if (kind.equals("DRILL") || kind.equals("PICKAXE")) {
+			int efficiency = Math.max(5, enchantments.getIntOr("efficiency", 0));
+			if (efficiency < 10) add(steps, (efficiency < 9 ? 10 - efficiency + "x " : "") + catalog.name("SIL_EX"), "Efficiency " + efficiency + " to 10", Map.of("SIL_EX", 10L - efficiency));
+		}
+		if (kind.equals("DRILL") || id.matches("DIVAN_(HELMET|CHESTPLATE|LEGGINGS|BOOTS)")) several(steps, "DIVAN_POWDER_COATING", tag.getIntOr("divan_powder_coating", 0), 1);
+		if (kind.equals("DRILL")) {
+			several(steps, "POLARVOID_BOOK", tag.getIntOr("polarvoid", 0), 5);
+			part(steps, "AMBER_POLISHED_DRILL_ENGINE", tag.getStringOr("drill_part_engine", ""));
+			part(steps, "PERFECTLY_CUT_FUEL_TANK", tag.getStringOr("drill_part_fuel_tank", ""));
+			if (tag.getStringOr("drill_part_upgrade_module", "").isEmpty()) {
+				cheapest(OMELETTES).ifPresent(module -> add(steps, catalog.name(module), "The cheapest module, only one fits", Map.of(module, 1L)));
+			}
+		}
+		if (WEAPONS.contains(kind) && !tag.contains("stats_book")) add(steps, catalog.name("BOOK_OF_STATS"), "Counts your kills", Map.of("BOOK_OF_STATS", 1L));
+		List<String> fitting = upgrades.enchants.getOrDefault(kind, List.of());
+		for (Beyond beyond : BEYOND) {
+			if (!fitting.contains(beyond.enchantment) || enchantments.getIntOr(beyond.enchantment, 0) >= beyond.level || best(beyond.enchantment) >= beyond.level) continue;
+			if (enchantments.keySet().stream().anyMatch(other -> !other.equalsIgnoreCase(beyond.enchantment) && clash(beyond.enchantment, other.toLowerCase(Locale.ROOT)))) continue;
+			add(steps, catalog.name(beyond.item), Text.title(beyond.enchantment) + " " + beyond.level + ", needs " + (beyond.level - 1) + " first", Map.of(beyond.item, 1L));
+		}
+	}
+
+	/** @param now the part in the drill, in small letters */
+	private void part(List<Step> steps, String best, String now) {
+		if (!now.equalsIgnoreCase(best)) add(steps, catalog.name(best), now.isEmpty() ? "Nothing in this slot yet" : "Now " + catalog.name(now.toUpperCase(Locale.ROOT)), Map.of(best, 1L));
 	}
 
 	/** @return the best level somebody sells, 0 for none */

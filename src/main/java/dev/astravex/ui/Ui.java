@@ -96,7 +96,7 @@ final class Ui {
 
 	/** How many screen pixels one interface pixel covers. */
 	static int pixelScale() {
-		return Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
+		return Math.max(1, Math.round((int) Minecraft.getInstance().getWindow().getGuiScale() * Layout.factor()));
 	}
 
 	private static Identifier texture(String name) {

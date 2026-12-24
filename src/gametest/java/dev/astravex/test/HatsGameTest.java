@@ -81,7 +81,7 @@ public class HatsGameTest implements FabricClientGameTest {
 
 			// ---- the pet becomes small and sits down
 			run(game, "summon armor_stand 1.6 -60 1.5 {Invisible:1b,NoGravity:1b,Small:1b,equipment:{head:{id:\"dragon_head\",count:1}}}");
-			run(game, "summon armor_stand 1.6 -58.7 1.5 {Invisible:1b,Marker:1b,CustomNameVisible:1b,CustomName:[{text:\"[Lv100] \",color:\"gray\"},{text:\"" + name + "'s Golden Dragon\",color:\"gold\"}]}");
+			run(game, "summon armor_stand 1.6 -58.7 1.5 {Invisible:1b,Marker:1b,CustomNameVisible:1b,CustomName:[{text:\"[Lv100] \",color:\"gray\"},{text:\"Golden Dragon\",color:\"gold\"}]}");
 			style(context, style -> {
 				style.hat.on = false;
 				style.buddy.on = true;

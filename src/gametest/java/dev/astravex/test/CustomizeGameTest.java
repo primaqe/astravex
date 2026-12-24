@@ -187,7 +187,7 @@ public class CustomizeGameTest implements FabricClientGameTest {
 
 			// ---- pet, trail and the giant camera
 			run(game, "summon armor_stand 1.6 -60 3 {Invisible:1b,NoGravity:1b,Small:1b,equipment:{head:{id:\"dragon_head\",count:1}}}");
-			run(game, "summon armor_stand 1.6 -58.7 3 {Invisible:1b,Marker:1b,CustomNameVisible:1b,CustomName:[{text:\"[Lv100] \",color:\"gray\"},{text:\"" + name + "'s Golden Dragon\",color:\"gold\"}]}");
+			run(game, "summon armor_stand 1.6 -58.7 3 {Invisible:1b,Marker:1b,CustomNameVisible:1b,CustomName:[{text:\"[Lv100] \",color:\"gray\"},{text:\"Golden Dragon\",color:\"gold\"}]}");
 			context.waitTicks(15);
 			shot(context, "c-pet-normal");
 			style(context, style -> {

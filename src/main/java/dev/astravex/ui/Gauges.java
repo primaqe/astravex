@@ -52,11 +52,21 @@ final class Gauges {
 		if (style.mana.on && client.gui.screen() == null && client.options.getCameraType().isFirstPerson()) mana(graphics, style, watcher.mana());
 	}
 
+	/** For the editor. */
+	static void examples(GuiGraphicsExtractor graphics, Style style) {
+		rings(graphics, style.buffs, List.of(new Buffs.Buff(Buffs.Kind.GOD_POTION, "", 5_400_000, 0.7), new Buffs.Buff(Buffs.Kind.ORB, "", 42_000, 0.5), new Buffs.Buff(Buffs.Kind.FLARE, "", 130_000, 0.8)));
+		mana(graphics, style, new Mana.Forecast(1, 12, 0.4));
+	}
+
 	private static void rings(GuiGraphicsExtractor graphics, Style.Buffs style, List<Buffs.Buff> buffs) {
 		int direction = style.side == 0 ? -1 : 1;
 		int x = graphics.guiWidth() / 2 + direction * (91 + 17);
 		int y = graphics.guiHeight() - 17;
-		for (Buffs.Buff buff : buffs.subList(0, Math.min(MOST, buffs.size()))) {
+		int count = Math.min(MOST, buffs.size());
+		if (count == 0) return;
+		int wide = (count - 1) * STEP + 24;
+		Layout.begin(graphics, Layout.Part.BUFFS, new Area(direction < 0 ? x + 12 - wide : x - 12, y - 22, wide, 35));
+		for (Buffs.Buff buff : buffs.subList(0, count)) {
 			boolean soon = buff.left() < 10_000;
 			// The last seconds blink.
 			int color = soon && buff.left() % 1000 < 400 ? Ui.BAD : color(buff.kind());
@@ -71,6 +81,7 @@ final class Gauges {
 			outlined(graphics, Type.SMALL, Buffs.label(buff.left()), x, y - 20, soon ? Ui.BAD : Ui.TEXT);
 			x += direction * STEP;
 		}
+		Layout.end(graphics);
 	}
 
 	private static void mana(GuiGraphicsExtractor graphics, Style style, Mana.Forecast forecast) {
@@ -81,9 +92,12 @@ final class Gauges {
 		int color = forecast.casts() == 0 ? Ui.BAD : forecast.casts() <= 3 ? Ui.GOLD : BLUE;
 		String casts = forecast.casts() == 0 ? "No mana" : forecast.casts() == 1 ? "1 cast" : forecast.casts() + " casts";
 		String dry = style.mana.dry && forecast.dry() >= 0 && forecast.dry() < 60 ? "  dry in " + Math.max(1, Math.round(forecast.dry())) + "s" : "";
+		int wide = Math.max(38, Ui.width(Type.BOLD, casts + dry) + 4);
+		Layout.begin(graphics, Layout.Part.MANA, new Area(x - wide / 2, y + 6, wide, 17));
 		outlined(graphics, Type.BOLD, casts + dry, x, y + 8, color);
 		Ui.round(graphics, x - 17, y + 18, 34, 3, 1, 0x80000000);
 		if (forecast.part() > 0.02) Ui.round(graphics, x - 17, y + 18, Math.max(2, (int) Math.round(34 * forecast.part())), 3, 1, color);
+		Layout.end(graphics);
 	}
 
 	/** Readable on any background. */

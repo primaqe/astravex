@@ -38,6 +38,7 @@ final class Hotkeys {
 
 	static String when(KeyMapping key) {
 		if (is(key, "lock")) return "Works in your inventory";
+		if (is(key, "inspect")) return "Press it once, or hold it";
 		return is(key, "open") || is(key, "find") ? "Press it" : "Hold it";
 	}
 

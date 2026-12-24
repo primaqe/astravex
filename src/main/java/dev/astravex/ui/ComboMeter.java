@@ -18,12 +18,28 @@ final class ComboMeter {
 		Style.Combo style = Extras.style().combo;
 		long now = System.currentTimeMillis();
 		if (!style.on || Minecraft.getInstance().gui.screen() != null || !combo.active(now)) return;
+		paint(graphics, combo, now);
+	}
+
+	/** For the editor. */
+	static void example(GuiGraphicsExtractor graphics) {
+		long now = System.currentTimeMillis();
+		Combo combo = new Combo();
+		for (int i = 0; i < 4; i++) combo.kill(now - 1200 + i * 200);
+		paint(graphics, combo, now);
+	}
+
+	private static void paint(GuiGraphicsExtractor graphics, Combo combo, long now) {
+		Style.Combo style = Extras.style().combo;
 		int rank = combo.rank(now);
 		int color = COLORS[rank];
 		// Each kill lets it jump a little.
 		double jump = 1 - Ui.easeOut((now - combo.lastKill()) / 260.0);
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(graphics.guiWidth() / 2f + Math.min(130, graphics.guiWidth() * 0.22f), graphics.guiHeight() * 0.42f);
+		int middleX = graphics.guiWidth() / 2 + (int) Math.min(130, graphics.guiWidth() * 0.22f);
+		int middleY = (int) (graphics.guiHeight() * 0.42f);
+		int half = Math.round(22 * style.size);
+		Layout.begin(graphics, Layout.Part.COMBO, new Area(middleX - half, middleY - half, half * 2, half + Math.round(42 * style.size)));
+		graphics.pose().translate(middleX, middleY);
 		float size = (float) (style.size * (1 + jump * 0.25));
 		graphics.pose().scale(size, size);
 		Ui.glow(graphics, 0, 0, 34, Ui.alpha(color, 0x50 + (int) (jump * 0x70)));
@@ -37,7 +53,7 @@ final class ComboMeter {
 		graphics.pose().popMatrix();
 		Ui.center(graphics, Type.BOLD, combo.kills() + (combo.kills() == 1 ? " kill" : " kills"), 0, 23, Ui.TEXT);
 		if (combo.kills() >= 5 && combo.kills() == combo.best()) Ui.center(graphics, Type.SMALL, "Your longest", 0, 33, color);
-		graphics.pose().popMatrix();
+		Layout.end(graphics);
 	}
 
 	/** @param health 0 to 1 */

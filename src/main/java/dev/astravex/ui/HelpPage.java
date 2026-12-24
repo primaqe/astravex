@@ -25,6 +25,7 @@ public final class HelpPage extends Page {
 			entry("General", "help", "Shows this list"),
 			entry("General", "search", "Finds everything in Astravex"),
 			entry("General", "settings", "Notices, sounds, prices and updates"),
+			entry("General", "edit", "Moves and scales everything on your screen"),
 			entry("General", "update", "Looks for a new version, in the settings"),
 			entry("General", "wheel", "Quick wheel for your warps"),
 			entry("Inventory", "items", "Everything you own, in all storages"),

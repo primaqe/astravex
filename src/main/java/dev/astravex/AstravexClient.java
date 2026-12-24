@@ -4,7 +4,9 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.google.gson.JsonParser;
+import dev.astravex.extra.Auras;
 import dev.astravex.extra.Extras;
+import dev.astravex.extra.Inspect;
 import dev.astravex.extra.Outfits;
 import dev.astravex.feature.CraftPlanner;
 import dev.astravex.game.Catalog;
@@ -12,8 +14,10 @@ import dev.astravex.game.Market;
 import dev.astravex.game.Tables;
 import dev.astravex.game.Upgrades;
 import dev.astravex.ui.ChestValue;
+import dev.astravex.ui.EditScreen;
 import dev.astravex.ui.Finder;
 import dev.astravex.ui.Galaxy;
+import dev.astravex.ui.Helpers;
 import dev.astravex.ui.Hud;
 import dev.astravex.ui.MainScreen;
 import dev.astravex.ui.SlotLocker;
@@ -32,6 +36,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -116,6 +121,7 @@ public final class AstravexClient implements ClientModInitializer {
 			// The game also asks for descriptions in the background, to search them.
 			if (Minecraft.getInstance().isSameThread()) Tooltips.add(mod, stack, lines);
 		});
+		LevelRenderEvents.COLLECT_SUBMITS.register(context -> Auras.draw(context.poseStack(), context.submitNodeCollector(), context.levelState().cameraRenderState));
 		LevelExtractionEvents.END_EXTRACTION.register(context -> WorldMarks.draw(mod, context.camera()));
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) ScreenEvents.afterExtract(screen).register((drawn, graphics, mouseX, mouseY, delta) -> Hud.drawCopied(graphics));
@@ -123,12 +129,14 @@ public final class AstravexClient implements ClientModInitializer {
 				ScreenEvents.afterExtract(screen).register((drawn, graphics, mouseX, mouseY, delta) -> {
 					Finder.mark(graphics, menu);
 					ChestValue.draw(graphics, menu, mod);
+					Helpers.draw(graphics, menu, mod, mouseX, mouseY);
 				});
 				SlotLocker.release();
 				ScreenKeyboardEvents.afterKeyRelease(screen).register((released, event) -> {
 					if (SlotLocker.key().matches(event)) SlotLocker.release();
 				});
 				ScreenMouseEvents.allowMouseClick(screen).register((clicked, event) -> !SlotLocker.key().matchesMouse(event) || !SlotLocker.press(menu));
+				ScreenMouseEvents.allowMouseClick(screen).register((clicked, event) -> !Helpers.click(menu, mod, event.x(), event.y()));
 				ScreenMouseEvents.beforeMouseRelease(screen).register((released, event) -> {
 					if (SlotLocker.key().matchesMouse(event)) SlotLocker.release();
 				});
@@ -153,7 +161,10 @@ public final class AstravexClient implements ClientModInitializer {
 			while (emoteKey.consumeClick()) {
 				if (mod.settings().style.emotes.on && client.player != null) client.gui.setScreen(WheelScreen.emotes(emoteKey));
 			}
-			Extras.inspecting(inspectKey.isDown() && client.gui.screen() == null);
+			// A quick tap is over before the tick ends.
+			boolean inspect = inspectKey.isDown();
+			while (inspectKey.consumeClick()) inspect = true;
+			Inspect.key(inspect && client.gui.screen() == null);
 			if (pending != null) {
 				client.gui.setScreen(pending);
 				pending = null;
@@ -204,6 +215,10 @@ public final class AstravexClient implements ClientModInitializer {
 		return command
 				.then(ClientCommands.literal("wheel").executes(context -> {
 					pending = WheelScreen.places(null);
+					return 1;
+				}))
+				.then(ClientCommands.literal("edit").executes(context -> {
+					pending = new EditScreen(mod, null);
 					return 1;
 				}))
 				.then(ClientCommands.literal("emotes").executes(context -> {

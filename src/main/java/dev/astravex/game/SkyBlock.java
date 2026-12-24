@@ -126,6 +126,12 @@ public final class SkyBlock {
 		if (matcher.matches()) profile = matcher.group(1);
 	}
 
+	/** The Pets menu marks the one that is out. */
+	public void onPetMenu(String name) {
+		Matcher matcher = PET.matcher(name);
+		if (matcher.matches()) pet = petName(matcher.group(1));
+	}
+
 	private static String petName(String text) {
 		return text.replaceAll("[^\\p{ASCII}]", "").strip();
 	}
@@ -141,6 +147,14 @@ public final class SkyBlock {
 	/** The island, like "Crimson Isle"; empty if unknown. */
 	public String area() {
 		return area;
+	}
+
+	/** The part of the island the scoreboard names, like "Museum"; empty if unknown. */
+	public String place() {
+		for (String line : sidebar) {
+			if (line.strip().startsWith("⏣")) return line.strip().substring(1).strip();
+		}
+		return "";
 	}
 
 	/** The profile's fruit name; empty if unknown. */

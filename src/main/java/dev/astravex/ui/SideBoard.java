@@ -49,6 +49,7 @@ public final class SideBoard {
 	/** @return whether the game's own scoreboard is not needed */
 	public static boolean draw(GuiGraphicsExtractor graphics, Objective objective) {
 		if (!active()) return false;
+		if (Minecraft.getInstance().gui.screen() instanceof EditScreen) return true;
 		Scoreboard scoreboard = objective.getScoreboard();
 		List<Component> lines = new ArrayList<>();
 		boolean gap = false;
@@ -66,7 +67,20 @@ public final class SideBoard {
 			gap = false;
 			lines.add(Ui.rich(Type.BODY, line, Ui.TEXT));
 		}
-		Component title = Ui.rich(Type.BOLD, objective.getDisplayName(), Ui.TEXT);
+		paint(graphics, Ui.rich(Type.BOLD, objective.getDisplayName(), Ui.TEXT), lines);
+		return true;
+	}
+
+	/** For the editor. */
+	static void example(GuiGraphicsExtractor graphics) {
+		List<Component> lines = new ArrayList<>();
+		for (String line : List.of("Late Winter 24th", "§b⏣ §fMuseum", "", "Purse: §612,345,678", "Bits: §b4,200", "", "Slayer Quest", "§5Voidgloom Seraph IV")) {
+			lines.add(line.isEmpty() ? null : Ui.rich(Type.BODY, Component.literal(line), Ui.TEXT));
+		}
+		paint(graphics, Ui.rich(Type.BOLD, Component.literal("§eSKYBLOCK"), Ui.TEXT), lines);
+	}
+
+	private static void paint(GuiGraphicsExtractor graphics, Component title, List<Component> lines) {
 		int width = Ui.width(title) + 24;
 		int height = 25;
 		for (Component line : lines) {
@@ -75,6 +89,7 @@ public final class SideBoard {
 		}
 		int x = graphics.guiWidth() - width - 5;
 		int y = Math.max(4, (graphics.guiHeight() - height) / 2);
+		Layout.begin(graphics, Layout.Part.BOARD, new Area(x, y, width, height));
 		card(graphics, x, y, width, height);
 		Ui.text(graphics, title, x + (width - Ui.width(title)) / 2, y + 7);
 		Ui.gradient(graphics, x + 8, y + 18, width / 2 - 8, 1, Ui.alpha(Ui.ACCENT, 0), Ui.ACCENT);
@@ -84,7 +99,7 @@ public final class SideBoard {
 			if (line != null) Ui.text(graphics, line, x + 9, at);
 			at += line == null ? 5 : LINE;
 		}
-		return true;
+		Layout.end(graphics);
 	}
 
 	private static void card(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {

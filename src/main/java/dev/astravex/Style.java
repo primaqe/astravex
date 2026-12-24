@@ -7,6 +7,30 @@ import java.util.Map;
 
 /** Everything on the Customize page. Each group has its own switch; colors are 0xRRGGBB. */
 public final class Style {
+	/** Where the player wants something on the screen: 0 to 1 of the free space, -1 for its natural place. */
+	public static final class Spot {
+		public double x = -1;
+		public double y = -1;
+		public float size = 1;
+	}
+
+	/** Which helpers appear by themselves where they are of use. */
+	public static final class Helpers {
+		public boolean on = true;
+		public boolean accessories = true;
+		public boolean museum = true;
+		public boolean bestiary = true;
+		public boolean collections = true;
+		public boolean skills = true;
+		public boolean orders = true;
+		public boolean shopping = true;
+		public boolean storage = true;
+		public boolean forge = true;
+		/** Also as a card while standing at the right place. */
+		public boolean world = true;
+		public float lines = 8;
+	}
+
 	public static final class Theme {
 		public boolean on = true;
 		public int preset;
@@ -104,6 +128,9 @@ public final class Style {
 		public boolean craft = true;
 		public boolean upgrades = true;
 		public boolean scroll = true;
+		/** Everything an item lacks while Shift is held. */
+		public boolean missing = true;
+		public boolean hint = true;
 	}
 
 	public record Shortcut(String name, String command) {
@@ -191,6 +218,8 @@ public final class Style {
 
 	public static final class Inspect {
 		public boolean on = true;
+		public int kind;
+		public boolean sounds = true;
 		public float speed = 1;
 		public float size = 1.2f;
 	}
@@ -448,4 +477,6 @@ public final class Style {
 	public NameTag nameTag = new NameTag();
 	public Match match = new Match();
 	public Chat chat = new Chat();
+	public Helpers helpers = new Helpers();
+	public Map<String, Spot> places = new HashMap<>();
 }

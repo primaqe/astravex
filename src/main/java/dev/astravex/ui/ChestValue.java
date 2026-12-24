@@ -19,7 +19,7 @@ import java.util.List;
 
 /** Writes next to reward chests what they are worth, both for an open one and for the list of a run's chests. */
 public final class ChestValue {
-	private static final int WIDTH = 142;
+	private static final int WIDTH = SidePanel.WIDTH;
 
 	private record Chest(int slot, String name, RewardChest.Value value) {
 	}
@@ -73,10 +73,10 @@ public final class ChestValue {
 			}
 		}
 		int height = lines.size() * 11 + 11;
-		int right = place.astravex$left() + place.astravex$width() + 6;
-		// Next to the menu; on narrow screens on the other side or in the corner.
-		int x = right + WIDTH <= graphics.guiWidth() - 2 ? right : Math.max(2, place.astravex$left() - WIDTH - 6);
-		int y = Math.clamp(place.astravex$top(), 2, Math.max(2, graphics.guiHeight() - height - 2));
+		Area area = SidePanel.beside(menu, height, graphics.guiWidth(), graphics.guiHeight());
+		int x = area.x();
+		int y = area.y();
+		Layout.begin(graphics, Layout.Part.PANEL, area);
 		Ui.shadow(graphics, x, y, WIDTH, height, 0xA0000000);
 		Ui.round(graphics, x, y, WIDTH, height, 7, 0xF0111117);
 		Ui.border(graphics, x, y, WIDTH, height, 7, Ui.DIVIDER);
@@ -86,6 +86,7 @@ public final class ChestValue {
 			Ui.text(graphics, line.type(), Ui.trim(line.type(), line.text(), WIDTH - 22 - Ui.width(line.type(), line.value())), x + 8, at, line.color());
 			if (!line.value().isEmpty()) Ui.right(graphics, line.type(), line.value(), x + WIDTH - 8, at, line.valueColor());
 		}
+		Layout.end(graphics);
 	}
 
 	private static int color(RewardChest.Value value) {
