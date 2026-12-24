@@ -94,8 +94,8 @@ public class CustomizeGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			shot(context, "c-hand");
 			// "This item", then the size
-			click(context, 1150, 252);
-			drag(context, 900, 316, 1064, 316);
+			click(context, 1150, 276);
+			drag(context, 900, 340, 1064, 340);
 			expect(context.computeOnClient(client -> Extras.style().hand.own.get("abc").size) > 1.5, "size of the item in hand");
 			click(context, 1150, 60);
 			context.waitTicks(5);

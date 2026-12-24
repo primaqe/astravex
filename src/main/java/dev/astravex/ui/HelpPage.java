@@ -10,42 +10,43 @@ import java.util.List;
 /** Every command with a few words about it. */
 public final class HelpPage extends Page {
 	/** @param name what follows "/avx " @param value what has to be written behind it, or an empty text */
-	public record Entry(String name, String value, String text) {
-		private String command() {
+	public record Entry(String group, String name, String value, String text) {
+		String command() {
 			return ("/avx " + name + " " + value).strip();
 		}
 	}
 
-	private static Entry entry(String name, String text) {
-		return new Entry(name, "", text);
+	private static Entry entry(String group, String name, String text) {
+		return new Entry(group, name, "", text);
 	}
 
 	public static final List<Entry> COMMANDS = List.of(
-			entry("", "Opens the menu where you left it"),
-			entry("help", "Shows this list"),
-			entry("items", "Everything you own, in all storages"),
-			new Entry("find", "<item>", "Searches your storages for an item"),
-			entry("crafting", "What an item needs and costs"),
-			entry("money", "Your coins per hour for each activity"),
-			entry("trades", "What you bought and sold, price alerts"),
-			entry("flips", "What sells for more than its parts cost"),
-			entry("goals", "The four pages below in one place"),
-			entry("collections", "Time to the next collection tier"),
-			entry("skills", "Time to the skill level you want"),
-			entry("accessories", "The cheapest missing magical power"),
-			entry("museum", "Most museum XP for your coins"),
-			entry("ready", "Compares your gear with your saved setup"),
-			entry("ghosts", "Race against your best run"),
-			entry("finish", "Sets the finish of a new route here"),
-			entry("lab", "Compares the damage of two setups"),
-			entry("bestiary", "The tiers you are closest to"),
-			entry("size", "Changes the size of your player model"),
-			entry("customize", "Looks and features, on or off"),
-			new Entry("outfit", "<1-6>", "Puts on a saved outfit"),
-			entry("wheel", "Quick wheel for your warps"),
-			entry("emotes", "Choose a dance"),
-			entry("settings", "Notices, sounds, prices and updates"),
-			entry("update", "Looks for a new version, in the settings"));
+			entry("General", "", "Opens the menu where you left it"),
+			entry("General", "help", "Shows this list"),
+			entry("General", "search", "Finds everything in Astravex"),
+			entry("General", "settings", "Notices, sounds, prices and updates"),
+			entry("General", "update", "Looks for a new version, in the settings"),
+			entry("General", "wheel", "Quick wheel for your warps"),
+			entry("Inventory", "items", "Everything you own, in all storages"),
+			new Entry("Inventory", "find", "<item>", "Searches your storages for an item"),
+			entry("Inventory", "crafting", "What an item needs and costs"),
+			entry("Economy", "money", "Your coins per hour for each activity"),
+			entry("Economy", "trades", "What you bought and sold, price alerts"),
+			entry("Economy", "flips", "What sells for more than its parts cost"),
+			entry("Progress", "goals", "The four pages below in one place"),
+			entry("Progress", "collections", "Time to the next collection tier"),
+			entry("Progress", "skills", "Time to the skill level you want"),
+			entry("Progress", "accessories", "The cheapest missing magical power"),
+			entry("Progress", "museum", "Most museum XP for your coins"),
+			entry("Progress", "bestiary", "The tiers you are closest to"),
+			entry("Fights and runs", "ready", "Checks your gear against your setup"),
+			entry("Fights and runs", "lab", "Compares the damage of two setups"),
+			entry("Fights and runs", "ghosts", "Race against your best run"),
+			entry("Fights and runs", "finish", "Sets the finish of a new route here"),
+			entry("Looks", "customize", "Looks and features, on or off"),
+			entry("Looks", "size", "Changes the size of your player model"),
+			new Entry("Looks", "outfit", "<1-6>", "Puts on a saved outfit"),
+			entry("Looks", "emotes", "Choose a dance"));
 
 	HelpPage(Area area) {
 		super(area);
@@ -72,6 +73,12 @@ public final class HelpPage extends Page {
 	}
 
 	@Override
+	String section(int index) {
+		String group = COMMANDS.get(index).group;
+		return index > 0 && COMMANDS.get(index - 1).group.equals(group) ? null : group;
+	}
+
+	@Override
 	String emptyText() {
 		return "";
 	}
@@ -87,9 +94,12 @@ public final class HelpPage extends Page {
 
 	@Override
 	boolean clickRow(int index, Area row, double x, double y) {
-		Entry entry = COMMANDS.get(index);
+		use(COMMANDS.get(index));
+		return true;
+	}
+
+	static void use(Entry entry) {
 		if (entry.value.isEmpty()) MainScreen.run(entry.command().substring(1));
 		else Minecraft.getInstance().gui.setScreen(new ChatScreen("/avx " + entry.name + " ", false));
-		return true;
 	}
 }

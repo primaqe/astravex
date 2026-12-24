@@ -1,10 +1,14 @@
 package dev.astravex.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.astravex.game.Look;
 import dev.astravex.ui.Ui.Type;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.util.Util;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -20,6 +24,13 @@ abstract class Page {
 	/** Set while drawing a row to explain what the mouse points at. */
 	List<Ui.Line> tooltip = List.of();
 	private double scroll;
+	/** Where on the scroll bar's thumb the mouse holds it, or -1. */
+	private double grip = -1;
+	/** The row a search led to lights up for a moment. */
+	private int marked = -1;
+	private long markedAt;
+	/** Gets the next key that is pressed. */
+	private KeyMapping listening;
 
 	Page(Area area) {
 		this.area = area.inset(10);
@@ -36,6 +47,20 @@ abstract class Page {
 	abstract String emptyText();
 
 	abstract void drawRow(GuiGraphicsExtractor graphics, int index, Area row, boolean hovered, int mouseX, int mouseY);
+
+	/** @return the title of the group that begins with this row, or null */
+	String section(int index) {
+		return null;
+	}
+
+	/** Up or down with the arrow keys. @return whether something reacted */
+	boolean step(int by) {
+		return false;
+	}
+
+	/** A hotkey has changed. */
+	void rebound() {
+	}
 
 	/** @return whether something reacted */
 	boolean clickRow(int index, Area row, double x, double y) {
@@ -73,17 +98,55 @@ abstract class Page {
 		scroll = 0;
 	}
 
+	/** Scrolls only as far as needed. */
+	final void reveal(int index) {
+		int top = 0;
+		for (int i = 0; i < index; i++) top += above(i) + rowHeight() + 4;
+		int bottom = top + above(index) + rowHeight();
+		scroll = Math.clamp(scroll, Math.min(top, Math.max(0, bottom - rows().height())), top);
+	}
+
+	final void mark(int index) {
+		if (index < 0) return;
+		int top = 0;
+		for (int i = 0; i < index; i++) top += above(i) + rowHeight() + 4;
+		// A little of what stands before it stays visible.
+		scroll = Math.max(0, top - rowHeight());
+		marked = index;
+		markedAt = Util.getMillis();
+	}
+
 	private Area rows() {
 		int top = HEADING + toolbar();
 		return new Area(area.x(), area.y() + top, area.width(), area.height() - top);
 	}
 
-	private Area row(int index) {
-		return new Area(area.x(), rows().y() + index * (rowHeight() + 4) - (int) scroll, area.width() - 6, rowHeight());
+	/** Space above a row for the title of its group. */
+	private int above(int index) {
+		return section(index) == null ? 0 : index == 0 ? 12 : 18;
+	}
+
+	private Area row(int y) {
+		return new Area(area.x(), y, area.width() - 8, rowHeight());
 	}
 
 	private int maxScroll() {
-		return Math.max(0, rowCount() * (rowHeight() + 4) - 4 - rows().height());
+		int height = rowCount() * (rowHeight() + 4) - 4;
+		for (int i = 0; i < rowCount(); i++) height += above(i);
+		return Math.max(0, height - rows().height());
+	}
+
+	private Area thumb() {
+		Area rows = rows();
+		int most = Math.max(1, maxScroll());
+		int height = Math.max(16, rows.height() * rows.height() / (rows.height() + most));
+		return new Area(rows.right() - 4, rows.y() + (int) Math.round((rows.height() - height) * scroll / most), 4, height);
+	}
+
+	/** Easier to hit than what is drawn. */
+	private Area track() {
+		Area rows = rows();
+		return new Area(rows.right() - 7, rows.y(), 15, rows.height());
 	}
 
 	final void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -105,31 +168,89 @@ abstract class Page {
 			return;
 		}
 		graphics.enableScissor(rows.x(), rows.y(), rows.right(), rows.bottom());
-		for (int i = (int) scroll / (rowHeight() + 4); i < rowCount() && row(i).y() < rows.bottom(); i++) {
-			drawRow(graphics, i, row(i), rows.contains(mouseX, mouseY) && row(i).contains(mouseX, mouseY), mouseX, mouseY);
+		int y = rows.y() - (int) scroll;
+		for (int i = 0; i < rowCount() && y < rows.bottom(); i++) {
+			int above = above(i);
+			if (above > 0 && y + above > rows.y()) title(graphics, section(i), row(y).x(), y + above - 11, row(y).right());
+			y += above;
+			Area row = row(y);
+			if (row.bottom() > rows.y()) drawRow(graphics, i, row, grip < 0 && rows.contains(mouseX, mouseY) && row.contains(mouseX, mouseY), mouseX, mouseY);
+			double glow = i == marked ? 1 - (Util.getMillis() - markedAt) / 2500.0 : 0;
+			if (glow > 0) Ui.border(graphics, row.x(), row.y(), row.width(), row.height(), 5, Ui.alpha(Ui.ACCENT_TEXT, (int) (0xFF * Math.min(1, glow * 1.6))));
+			y += rowHeight() + 4;
 		}
 		graphics.disableScissor();
 		if (maxScroll() > 0) {
-			int thumb = Math.max(14, rows.height() * rows.height() / (rows.height() + maxScroll()));
-			Ui.round(graphics, rows.right() - 3, rows.y() + (int) ((rows.height() - thumb) * scroll / maxScroll()), 3, thumb, 1, 0x38FFFFFF);
+			Area thumb = thumb();
+			boolean lit = grip >= 0 || track().contains(mouseX, mouseY);
+			Ui.round(graphics, thumb.x(), rows.y(), 4, rows.height(), 2, 0x12FFFFFF);
+			Ui.round(graphics, thumb.x(), thumb.y(), 4, thumb.height(), 2, grip >= 0 ? Ui.ACCENT : lit ? 0x90FFFFFF : 0x48FFFFFF);
 		}
 	}
 
+	private static void title(GuiGraphicsExtractor graphics, String title, int x, int y, int right) {
+		Ui.text(graphics, Type.BOLD, title, x + 1, y, Ui.ACCENT_TEXT);
+		int line = x + Ui.width(Type.BOLD, title) + 8;
+		Ui.hairline(graphics, line, y + 4, right - line, Ui.DIVIDER);
+	}
+
 	final boolean click(double x, double y) {
+		listening = null;
+		marked = -1;
 		boolean typed = false;
 		for (Input input : inputs) {
 			input.focused = input.area.contains(x, y);
 			typed |= input.focused;
 		}
 		if (typed || clickHeading(x, y)) return true;
+		if (maxScroll() > 0 && track().contains(x, y)) {
+			Area thumb = thumb();
+			// Next to the thumb it jumps to the mouse.
+			grip = y >= thumb.y() && y < thumb.bottom() ? y - thumb.y() : thumb.height() / 2.0;
+			move(x, y);
+			return true;
+		}
 		if (!rows().contains(x, y)) return false;
+		int top = rows().y() - (int) scroll;
 		for (int i = 0; i < rowCount(); i++) {
-			if (row(i).contains(x, y)) return clickRow(i, row(i), x, y);
+			top += above(i);
+			Area row = row(top);
+			if (row.contains(x, y)) return clickRow(i, row, x, y);
+			top += rowHeight() + 4;
 		}
 		return false;
 	}
 
+	/** The mouse moves with its button held. */
+	final boolean move(double x, double y) {
+		if (grip < 0) return drag(x);
+		Area rows = rows();
+		scroll = Math.clamp((y - grip - rows.y()) / Math.max(1, rows.height() - thumb().height()), 0, 1) * maxScroll();
+		return true;
+	}
+
+	final void letGo() {
+		grip = -1;
+		release();
+	}
+
+	/** @return whether a hotkey was waiting for this mouse button */
+	final boolean otherButton(MouseButtonEvent event) {
+		if (listening == null) return false;
+		// The right button is needed for everything else.
+		if (event.button() > 1) Hotkeys.set(listening, InputConstants.Type.MOUSE.getOrCreate(event.button()));
+		listening = null;
+		rebound();
+		return true;
+	}
+
 	final boolean key(KeyEvent event) {
+		if (listening != null) {
+			Hotkeys.set(listening, event.key() == GLFW.GLFW_KEY_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(event));
+			listening = null;
+			rebound();
+			return true;
+		}
 		if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
 			enter();
 			return true;
@@ -142,7 +263,13 @@ abstract class Page {
 			focus(inputs.get(now % inputs.size()));
 			return true;
 		}
+		if (event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_DOWN) return step(event.key() == GLFW.GLFW_KEY_UP ? -1 : 1);
 		return inputs.stream().anyMatch(input -> input.key(event));
+	}
+
+	/** Whether the next key becomes a hotkey. */
+	final boolean waiting() {
+		return listening != null;
 	}
 
 	final boolean type(CharacterEvent event) {
@@ -188,6 +315,38 @@ abstract class Page {
 	static void item(GuiGraphicsExtractor graphics, Look look, int color, int x, int y) {
 		Ui.round(graphics, x, y, 20, 20, 4, Ui.alpha(color, 0x2C));
 		if (look != null) graphics.fakeItem(look.stack(), x + 2, y + 2);
+	}
+
+	private static Area keyButton(Area row) {
+		return new Area(row.right() - 84, row.y() + 5, 74, 18);
+	}
+
+	private static Area keyReset(Area row) {
+		return new Area(row.right() - 132, row.y() + 5, 44, 18);
+	}
+
+	/** The key of something: a click on it waits for another one. */
+	final void hotkey(GuiGraphicsExtractor graphics, Area row, String name, KeyMapping key, int mouseX, int mouseY) {
+		boolean waiting = listening == key;
+		String clash = Hotkeys.clash(key);
+		String text = waiting ? "Escape for no key" : clash != null ? "Also used for: " + clash : Hotkeys.when(key);
+		int right = keyReset(row).x() - 6;
+		words(graphics, row, row.x() + (name.equals("Hotkey") ? 0 : 10), key.isDefault() ? keyButton(row).x() - 6 : right, name, text);
+		if (!key.isDefault()) button(graphics, keyReset(row), "Reset", false, mouseX, mouseY);
+		Area button = keyButton(row);
+		button(graphics, button, waiting ? "Press a key" : Ui.trim(Type.BODY, Hotkeys.name(key), button.width() - 6), waiting, mouseX, mouseY);
+		if (clash != null && !waiting) Ui.border(graphics, button.x(), button.y(), button.width(), button.height(), 5, Ui.alpha(Ui.GOLD, 0xB0));
+	}
+
+	final boolean clickHotkey(Area row, KeyMapping key, double x, double y) {
+		if (!key.isDefault() && keyReset(row).contains(x, y)) {
+			Hotkeys.set(key, key.getDefaultKey());
+			rebound();
+			return true;
+		}
+		if (!keyButton(row).contains(x, y)) return false;
+		listening = key;
+		return true;
 	}
 
 	/** Name and explanation, one above the other. */

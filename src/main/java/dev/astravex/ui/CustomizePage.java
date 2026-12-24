@@ -12,6 +12,7 @@ import dev.astravex.game.Catalog;
 import dev.astravex.game.Items;
 import dev.astravex.ui.Ui.Icon;
 import dev.astravex.ui.Ui.Type;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -25,6 +26,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,7 +40,7 @@ import java.util.function.Supplier;
 
 /** How things look and feel: every feature has a switch, and a click on it shows its options. */
 final class CustomizePage extends Page {
-	private static final List<String> TABS = List.of("Looks", "Interface", "Fights", "World");
+	private static final List<String> TABS = List.of("Looks", "Interface", "Progress", "Fights", "World");
 	private static final List<String> SLOTS = List.of("Held", "Head", "Chest", "Legs", "Feet");
 
 	private sealed interface Option {
@@ -65,22 +67,29 @@ final class CustomizePage extends Page {
 	private record Button(Supplier<String> name, String label, Runnable run) implements Option {
 	}
 
+	private record Hotkey(KeyMapping key) implements Option {
+	}
+
 	private record Feature(String name, String text, BooleanSupplier get, Consumer<Boolean> set, List<Option> options) {
 	}
 
-	/** @param option null for the feature's own row */
-	private record Row(Feature feature, Option option) {
+	/** @param group set for the first row of a group @param option null for the feature's own row */
+	private record Row(String group, Feature feature, Option option) {
 	}
 
 	private static int tab;
 	private static String opened = "";
+	/** The option a search led to, empty for the feature itself, or null. */
+	private static String wanted;
+	private static String wantedIn = "";
 	private static int skinSlot;
 	/** Shows the game next to the page instead of the backdrop. */
 	private static boolean live;
 
 	private final Astravex mod;
 	private final Style style;
-	private List<List<Feature>> features;
+	/** One map for each tab, from the title of a group to its features. */
+	private List<Map<String, List<Feature>>> features;
 	/** The filled outfit a click on Save would replace, or -1. */
 	private int sure = -1;
 	private final List<Row> rows = new ArrayList<>();
@@ -97,11 +106,18 @@ final class CustomizePage extends Page {
 		this.mod = mod;
 		style = mod.settings().style;
 		build();
+		for (int i = 0; wanted != null && i < rows.size(); i++) {
+			Row row = rows.get(i);
+			if (row.feature.name.equals(wantedIn) && (row.option == null ? wanted.isEmpty() : name(row.option).equals(wanted))) {
+				wanted = null;
+				mark(i);
+			}
+		}
 	}
 
 	/** Putting on an outfit exchanges parts of the style, so the options have to look at the new ones. */
 	private void build() {
-		features = List.of(looks(), interfaces(), fights(), world());
+		features = List.of(looks(), interfaces(), progress(), fights(), world());
 		refresh();
 	}
 
@@ -124,7 +140,7 @@ final class CustomizePage extends Page {
 		return Extras.place(held());
 	}
 
-	private List<Feature> looks() {
+	private Map<String, List<Feature>> looks() {
 		Style.Hand hand = style.hand;
 		Style.Swing swing = style.swing;
 		Style.Trail trail = style.trail;
@@ -138,7 +154,8 @@ final class CustomizePage extends Page {
 		List<String> wings = Capes.wings();
 		List<Option> outfits = new ArrayList<>();
 		for (int i = 0; i < Outfits.COUNT; i++) outfits.add(new Outfit(i));
-		return List.of(
+		Map<String, List<Feature>> groups = new LinkedHashMap<>();
+		groups.put("Items", List.of(
 				new Feature("Item in hand", "Move, turn and scale what you hold", () -> hand.on, on -> hand.on = on, List.of(
 						new Choice("Change it for", List.of("All items", "This item"), () -> hand.own.containsKey(Skins.key(held())) ? 1 : 0, this::ownPlace),
 						slider("Size", 0.2, 2.5, 0.05, () -> place().size, value -> place().size = value, "%.2fx"),
@@ -149,11 +166,6 @@ final class CustomizePage extends Page {
 						slider("Turn", -180, 180, 5, () -> place().turnY, value -> place().turnY = value, "%.0f°"),
 						slider("Roll", -180, 180, 5, () -> place().turnZ, value -> place().turnZ = value, "%.0f°"),
 						new Button(() -> "Back to normal", "Reset", this::resetPlace))),
-				new Feature("Swing style", "How your hand moves when you hit, not how fast you hit", () -> swing.on, on -> swing.on = on, List.of(
-						new Choice("Style", List.of("Normal", "Smooth", "1.8", "None"), () -> swing.kind, value -> swing.kind = value),
-						slider("Speed", 0.2, 2, 0.05, () -> swing.speed, value -> swing.speed = value, "%.2fx"),
-						new Toggle("Keep the hand still when items update", () -> swing.steady, on -> swing.steady = on),
-						new Button(() -> "See it in the live view", "Swing", CustomizePage::showSwing))),
 				new Feature("Item looks", "Other names, colors and textures for your items", () -> style.skins.on, on -> style.skins.on = on, List.of(
 						new Choice("Item", SLOTS, () -> skinSlot, this::chooseSkin),
 						new Words("Name", "New name, &6 for colors", () -> text(skin(false).name), value -> editSkin(skin -> skin.name = value.isBlank() ? null : value)),
@@ -161,18 +173,20 @@ final class CustomizePage extends Page {
 						new Toggle("Dye it", () -> skin(false).color >= 0, on -> editSkin(skin -> skin.color = on ? 0xB06CFF : -1)),
 						new Hue("Dye color", () -> Math.max(0, skin(false).color), value -> editSkin(skin -> skin.color = value)),
 						new Button(() -> skinTarget().isEmpty() ? "No item there" : "Now: " + Items.name(skinTarget()), "Reset", this::resetSkin))),
-				new Feature("Trails and auras", "Particles around you that only you see", () -> trail.on, on -> trail.on = on, List.of(
-						new Choice("Shape", List.of("Trail", "Halo", "Orbit", "Ring"), () -> trail.kind, value -> trail.kind = value),
-						new Toggle("Rainbow", () -> trail.rainbow, on -> trail.rainbow = on),
-						new Hue("Color", () -> trail.color, value -> trail.color = value),
-						slider("Size", 0.3, 2, 0.05, () -> trail.size, value -> trail.size = value, "%.2f"))),
-				new Feature("Pet style", "Scale your pet, hide it or let it glow", () -> pet.on, on -> pet.on = on, List.of(
-						slider("Size", 0.3, 5, 0.1, () -> pet.size, value -> pet.size = value, "%.1fx"),
-						new Toggle("Glow in its rarity color", () -> pet.glow, on -> pet.glow = on),
-						new Toggle("Hide it", () -> pet.hide, on -> pet.hide = on))),
-				new Feature("Giant camera", "The F5 view moves back with your player size", () -> view.on, on -> view.on = on, List.of(
-						new Toggle("Follow my player size", () -> view.follow, on -> view.follow = on),
-						slider("Distance", 0.3, 4, 0.1, () -> view.distance, value -> view.distance = value, "%.1fx"))),
+				new Feature("Enchantment glint", "The shine of enchanted items in your color", () -> glint.on, on -> glint.on = on, List.of(
+						new Hue("Color", () -> glint.color, value -> glint.color = value),
+						new Toggle("Rainbow", () -> glint.rainbow, on -> glint.rainbow = on),
+						slider("Speed", 0, 4, 0.1, () -> glint.speed, value -> glint.speed = value, "%.1fx"))),
+				new Feature("Swing style", "How your hand moves when you hit, not how fast you hit", () -> swing.on, on -> swing.on = on, List.of(
+						new Choice("Style", List.of("Normal", "Smooth", "1.8", "None"), () -> swing.kind, value -> swing.kind = value),
+						slider("Speed", 0.2, 2, 0.05, () -> swing.speed, value -> swing.speed = value, "%.2fx"),
+						new Toggle("Keep the hand still when items update", () -> swing.steady, on -> swing.steady = on),
+						new Button(() -> "See it in the live view", "Swing", CustomizePage::showSwing))),
+				new Feature("Item inspect", Hotkeys.text("inspect", "Hold %s to turn the item in your hand"), () -> style.inspect.on, on -> style.inspect.on = on, List.of(
+						new Hotkey(Hotkeys.get("inspect")),
+						slider("Speed", 0.2, 4, 0.1, () -> style.inspect.speed, value -> style.inspect.speed = value, "%.1fx"),
+						slider("Size", 0.5, 2, 0.05, () -> style.inspect.size, value -> style.inspect.size = value, "%.2fx")))));
+		groups.put("You", List.of(
 				new Feature("Cape and wings", "Still or moving designs, your own pictures and GIFs", () -> cape.on, on -> cape.on = on, List.of(
 						new Choice("Cape", capes, () -> Math.max(0, capes.indexOf(cape.cape)), value -> cape.cape = capes.get(value)),
 						new Hue("Color of the plain cape", () -> cape.capeColor, value -> cape.capeColor = value),
@@ -193,32 +207,41 @@ final class CustomizePage extends Page {
 						new Toggle("Rainbow", () -> hat.rainbow, on -> hat.rainbow = on),
 						slider("Size", 0.4, 2.5, 0.05, () -> hat.size, value -> hat.size = value, "%.2fx"),
 						slider("Height", -0.2, 0.8, 0.02, () -> hat.height, value -> hat.height = value, "%+.2f"))),
-				new Feature("Enchantment glint", "The shine of enchanted items in your color", () -> glint.on, on -> glint.on = on, List.of(
-						new Hue("Color", () -> glint.color, value -> glint.color = value),
-						new Toggle("Rainbow", () -> glint.rainbow, on -> glint.rainbow = on),
-						slider("Speed", 0, 4, 0.1, () -> glint.speed, value -> glint.speed = value, "%.1fx"))),
+				new Feature("Trails and auras", "Particles around you that only you see", () -> trail.on, on -> trail.on = on, List.of(
+						new Choice("Shape", List.of("Trail", "Halo", "Orbit", "Ring"), () -> trail.kind, value -> trail.kind = value),
+						new Toggle("Rainbow", () -> trail.rainbow, on -> trail.rainbow = on),
+						new Hue("Color", () -> trail.color, value -> trail.color = value),
+						slider("Size", 0.3, 2, 0.05, () -> trail.size, value -> trail.size = value, "%.2f"))),
+				new Feature("Emotes", Hotkeys.text("emotes", "Hold %s, choose one and see yourself dance"), () -> style.emotes.on, on -> style.emotes.on = on, List.of(
+						new Hotkey(Hotkeys.get("emotes")),
+						new Toggle("Turn the camera to see me", () -> style.emotes.camera, on -> style.emotes.camera = on))),
+				new Feature("Giant camera", "The F5 view moves back with your player size", () -> view.on, on -> view.on = on, List.of(
+						new Toggle("Follow my player size", () -> view.follow, on -> view.follow = on),
+						slider("Distance", 0.3, 4, 0.1, () -> view.distance, value -> view.distance = value, "%.1fx")))));
+		groups.put("Pets", List.of(
+				new Feature("Pet style", "Scale your pet, hide it or let it glow", () -> pet.on, on -> pet.on = on, List.of(
+						slider("Size", 0.3, 5, 0.1, () -> pet.size, value -> pet.size = value, "%.1fx"),
+						new Toggle("Glow in its rarity color", () -> pet.glow, on -> pet.glow = on),
+						new Toggle("Hide it", () -> pet.hide, on -> pet.hide = on))),
 				new Feature("Shoulder buddy", "A small copy of your pet sits on your shoulder", () -> buddy.on, on -> buddy.on = on, List.of(
 						new Choice("Shoulder", List.of("Left", "Right"), () -> buddy.side, value -> buddy.side = value),
 						slider("Size", 0.4, 2.5, 0.05, () -> buddy.size, value -> buddy.size = value, "%.2fx"),
-						new Button(() -> Buddy.there() ? "Your pet is there" : "Summon a pet to see it", "Hide pet", () -> pet.on = pet.hide = true))),
-				new Feature("Emotes", "Hold B, choose one and see yourself dance", () -> style.emotes.on, on -> style.emotes.on = on, List.of(
-						new Toggle("Turn the camera to see me", () -> style.emotes.camera, on -> style.emotes.camera = on))),
-				new Feature("Item inspect", "Hold H to turn the item in your hand", () -> style.inspect.on, on -> style.inspect.on = on, List.of(
-						slider("Speed", 0.2, 4, 0.1, () -> style.inspect.speed, value -> style.inspect.speed = value, "%.1fx"),
-						slider("Size", 0.5, 2, 0.05, () -> style.inspect.size, value -> style.inspect.size = value, "%.2fx"))),
-				new Feature("Outfit saver", "Everything on this tab and your player size, saved as a look", () -> style.outfits.on, on -> style.outfits.on = on, outfits));
+						new Button(() -> Buddy.there() ? "Your pet is there" : "Summon a pet to see it", "Hide pet", () -> pet.on = pet.hide = true)))));
+		groups.put("Whole looks", List.of(
+				new Feature("Outfit saver", "Everything on this tab and your player size, saved as a look", () -> style.outfits.on, on -> style.outfits.on = on, outfits)));
+		return groups;
 	}
 
-	private List<Feature> interfaces() {
+	private Map<String, List<Feature>> interfaces() {
 		Style.Theme theme = style.theme;
 		Style.Board board = style.board;
 		Style.Tooltips tooltips = style.tooltips;
 		Style.Island island = style.island;
 		Style.Menu menu = style.menu;
 		Style.Locks locks = style.locks;
-		Style.Goals goals = style.goals;
 		List<String> menus = Capes.menus();
 		List<Option> wheel = new ArrayList<>();
+		wheel.add(new Hotkey(Hotkeys.get("wheel")));
 		while (style.wheel.entries.size() < 8) style.wheel.entries.add(new Style.Shortcut("", ""));
 		for (int i = 0; i < 8; i++) {
 			int index = i;
@@ -230,7 +253,8 @@ final class CustomizePage extends Page {
 				style.wheel.entries.set(index, new Style.Shortcut(parts[0].strip(), parts.length > 1 ? parts[1].strip() : ""));
 			}));
 		}
-		return List.of(
+		Map<String, List<Feature>> groups = new LinkedHashMap<>();
+		groups.put("Menus", List.of(
 				new Feature("Theme", "Colors and background of Astravex", () -> theme.on, on -> theme.on = on, List.of(
 						new Choice("Accent", Ui.THEMES, () -> theme.preset, value -> theme.preset = value),
 						new Hue("Own color", () -> theme.color, value -> {
@@ -250,7 +274,13 @@ final class CustomizePage extends Page {
 							Capes.reload();
 							build();
 						}))),
-				new Feature("Slot lock", "In your inventory: L locks, hold L to bind", () -> locks.on, on -> locks.on = on, List.of(
+				new Feature("Better tooltips", "Worth, craft cost and scrolling for long descriptions", () -> tooltips.on, on -> tooltips.on = on, List.of(
+						new Toggle("Price", () -> tooltips.price, on -> tooltips.price = on),
+						new Toggle("Craft cost", () -> tooltips.craft, on -> tooltips.craft = on),
+						new Toggle("What the upgrades are worth", () -> tooltips.upgrades, on -> tooltips.upgrades = on),
+						new Toggle("Scroll with the mouse wheel", () -> tooltips.scroll, on -> tooltips.scroll = on))),
+				new Feature("Slot lock", Hotkeys.text("lock", "In your inventory: %s locks, hold %s to bind"), () -> locks.on, on -> locks.on = on, List.of(
+						new Hotkey(Hotkeys.get("lock")),
 						new Toggle("Slot binding", () -> locks.binding, on -> locks.binding = on),
 						new Toggle("Bound slots can't be emptied either", () -> locks.boundToo, on -> locks.boundToo = on),
 						new Toggle("Also in trades", () -> locks.trade, on -> locks.trade = on),
@@ -258,13 +288,8 @@ final class CustomizePage extends Page {
 						slider("Protect after switching", 0, 500, 25, () -> locks.swapDelay, value -> locks.swapDelay = value, "%.0f ms"),
 						slider("Volume", 0, 1, 0.05, () -> locks.sound, value -> locks.sound = value, "%.2f"),
 						new Button(() -> mod.locks().count() + " slots locked or bound", "Reset", () -> mod.locks().reset()))),
-				new Feature("Craft flips", "What sells for more than its parts cost, see /avx flips", () -> goals.flips, on -> goals.flips = on, List.of()),
-				new Feature("Collection tracker", "Time to the next tier, see /avx collections", () -> goals.collections, on -> goals.collections = on, List.of(
-						new Toggle("Card on the screen", () -> goals.collectionCard, on -> goals.collectionCard = on))),
-				new Feature("Skill goals", "Time to the level you want, see /avx skills", () -> goals.skills, on -> goals.skills = on, List.of(
-						new Toggle("Card on the screen", () -> goals.skillCard, on -> goals.skillCard = on))),
-				new Feature("Accessory helper", "The cheapest magical power, see /avx accessories", () -> goals.accessories, on -> goals.accessories = on, List.of()),
-				new Feature("Museum helper", "Most XP for your coins, see /avx museum", () -> goals.museum, on -> goals.museum = on, List.of()),
+				new Feature("Quick wheel", Hotkeys.text("wheel", "Hold %s, point at a place and let go"), () -> style.wheel.on, on -> style.wheel.on = on, wheel)));
+		groups.put("On your screen", List.of(
 				new Feature("Scoreboard and player list", "A cleaner look with only the lines you want", () -> board.on, on -> board.on = on, List.of(
 						new Toggle("Player list (Tab) too", () -> board.tab, on -> board.tab = on),
 						new Toggle("Date and server", () -> board.date, on -> board.date = on),
@@ -274,50 +299,48 @@ final class CustomizePage extends Page {
 						new Toggle("Bits", () -> board.bits, on -> board.bits = on),
 						new Toggle("Website", () -> board.website, on -> board.website = on),
 						new Words("Hide lines with", "words, separated by commas", () -> board.hidden, value -> board.hidden = value))),
-				new Feature("Better tooltips", "Worth, craft cost and scrolling for long descriptions", () -> tooltips.on, on -> tooltips.on = on, List.of(
-						new Toggle("Price", () -> tooltips.price, on -> tooltips.price = on),
-						new Toggle("Craft cost", () -> tooltips.craft, on -> tooltips.craft = on),
-						new Toggle("What the upgrades are worth", () -> tooltips.upgrades, on -> tooltips.upgrades = on),
-						new Toggle("Scroll with the mouse wheel", () -> tooltips.scroll, on -> tooltips.scroll = on))),
-				new Feature("Quick wheel", "Hold V, point at a place and let go", () -> style.wheel.on, on -> style.wheel.on = on, wheel),
 				new Feature("Event island", "A pill at the top for events, forge and party invites", () -> island.on, on -> island.on = on, List.of(
 						new Toggle("Farming contests", () -> island.contests, on -> island.contests = on),
 						new Toggle("Dark auctions", () -> island.auction, on -> island.auction = on),
 						new Toggle("Festivals and other big events", () -> island.big, on -> island.big = on),
 						new Toggle("Finished forge items", () -> island.forge, on -> island.forge = on),
-						new Toggle("Party invites", () -> island.invites, on -> island.invites = on))),
-				new Feature("Pet XP card", "Time and candy to the next level. Needs the pet in Hypixel's player list", () -> style.petCard.on, on -> style.petCard.on = on, List.of()),
-				new Feature("Bestiary tracker", "Counts your kills to the next tier, see /avx bestiary", () -> style.bestiary.on, on -> style.bestiary.on = on, List.of(
-						new Toggle("Card on the screen", () -> style.bestiary.card, on -> style.bestiary.card = on))));
+						new Toggle("Party invites", () -> island.invites, on -> island.invites = on)))));
+		return groups;
 	}
 
-	private List<Feature> fights() {
+	private Map<String, List<Feature>> progress() {
+		Style.Goals goals = style.goals;
+		Map<String, List<Feature>> groups = new LinkedHashMap<>();
+		groups.put("Goals", List.of(
+				new Feature("Collection tracker", "Time to the next tier, see /avx collections", () -> goals.collections, on -> goals.collections = on, List.of(
+						new Toggle("Card on the screen", () -> goals.collectionCard, on -> goals.collectionCard = on))),
+				new Feature("Skill goals", "Time to the level you want, see /avx skills", () -> goals.skills, on -> goals.skills = on, List.of(
+						new Toggle("Card on the screen", () -> goals.skillCard, on -> goals.skillCard = on))),
+				new Feature("Bestiary tracker", "Counts your kills to the next tier, see /avx bestiary", () -> style.bestiary.on, on -> style.bestiary.on = on, List.of(
+						new Toggle("Card on the screen", () -> style.bestiary.card, on -> style.bestiary.card = on))),
+				new Feature("Pet XP card", "Time and candy to the next level. Needs the pet in Hypixel's player list", () -> style.petCard.on, on -> style.petCard.on = on, List.of())));
+		groups.put("Helpers", List.of(
+				new Feature("Accessory helper", "The cheapest magical power, see /avx accessories", () -> goals.accessories, on -> goals.accessories = on, List.of()),
+				new Feature("Museum helper", "Most XP for your coins, see /avx museum", () -> goals.museum, on -> goals.museum = on, List.of()),
+				new Feature("Craft flips", "What sells for more than its parts cost, see /avx flips", () -> goals.flips, on -> goals.flips = on, List.of())));
+		return groups;
+	}
+
+	private Map<String, List<Feature>> fights() {
 		Style.Damage damage = style.damage;
 		Style.Ring ring = style.ring;
 		Style.Hits hits = style.hits;
 		Style.Vignette vignette = style.vignette;
 		Style.Buffs buffs = style.buffs;
 		Style.Mana mana = style.mana;
-		return List.of(
+		Map<String, List<Feature>> groups = new LinkedHashMap<>();
+		groups.put("Damage and kills", List.of(
 				new Feature("Damage numbers", "Short numbers in your colors, and your record hit", () -> damage.on, on -> damage.on = on, List.of(
 						new Toggle("Shorten them", () -> damage.shorten, on -> damage.shorten = on),
 						new Hue("Normal hits", () -> damage.normal, value -> damage.normal = value),
 						new Hue("Critical hits", () -> damage.crit, value -> damage.crit = value),
 						new Toggle("Celebrate record hits", () -> damage.records, on -> damage.records = on),
 						new Button(() -> mod.shared.bestHit == 0 ? "No record yet" : "Your record: " + dev.astravex.game.Text.coins(mod.shared.bestHit), "Reset", () -> mod.shared.bestHit = 0))),
-				new Feature("Cooldown ring", "The held item's ability around your crosshair", () -> ring.on, on -> ring.on = on, List.of(
-						slider("Size", 6, 30, 1, () -> ring.size, value -> ring.size = value, "%.0f"),
-						new Toggle("Flash when it is ready", () -> ring.ready, on -> ring.ready = on))),
-				new Feature("Buff timers", "Potions, orbs and flares next to the hotbar", () -> buffs.on, on -> buffs.on = on, List.of(
-						new Toggle("Potions", () -> buffs.potions, on -> buffs.potions = on),
-						slider("Potions with less than", 1, 240, 1, () -> buffs.below, value -> buffs.below = value, "%.0f min"),
-						new Toggle("Orbs, lanterns and totems", () -> buffs.orbs, on -> buffs.orbs = on),
-						new Toggle("Flares", () -> buffs.flares, on -> buffs.flares = on),
-						new Choice("Side of the hotbar", List.of("Left", "Right"), () -> buffs.side, value -> buffs.side = value))),
-				new Feature("Mana forecast", "How many casts your mana is good for", () -> mana.on, on -> mana.on = on, List.of(
-						slider("Show at or below", 1, 100, 1, () -> mana.below, value -> mana.below = value, "%.0f casts"),
-						new Toggle("Seconds until you run dry", () -> mana.dry, on -> mana.dry = on))),
-				new Feature("Slayer card", "Boss time, bosses to the next level and cost per boss", () -> style.slayer.on, on -> style.slayer.on = on, List.of()),
 				new Feature("Hit feedback", "Sounds, a crosshair flash and a kill streak", () -> hits.on, on -> hits.on = on, List.of(
 						new Choice("Sound", Crosshair.SOUNDS, () -> hits.sound, value -> {
 							hits.sound = value;
@@ -326,18 +349,34 @@ final class CustomizePage extends Page {
 						slider("Volume", 0.05, 1, 0.05, () -> hits.volume, value -> hits.volume = value, "%.2f"),
 						new Toggle("Crosshair flash", () -> hits.marker, on -> hits.marker = on),
 						new Toggle("Kill streak", () -> hits.streak, on -> hits.streak = on))),
+				new Feature("Combo meter", "A rank from D to S for killing quickly", () -> style.combo.on, on -> style.combo.on = on, List.of(
+						slider("Size", 0.5, 2, 0.05, () -> style.combo.size, value -> style.combo.size = value, "%.2fx"))),
+				new Feature("Slayer card", "Boss time, bosses to the next level and cost per boss", () -> style.slayer.on, on -> style.slayer.on = on, List.of())));
+		groups.put("Health, mana and buffs", List.of(
 				new Feature("Health warning", "The edge of the screen glows when your health is low", () -> vignette.on, on -> vignette.on = on, List.of(
 						slider("Start below", 10, 90, 5, () -> vignette.below, value -> vignette.below = value, "%.0f%%"),
 						new Hue("Color", () -> vignette.color, value -> vignette.color = value),
 						new Toggle("Heartbeat", () -> vignette.pulse, on -> vignette.pulse = on))),
-				new Feature("Combo meter", "A rank from D to S for killing quickly", () -> style.combo.on, on -> style.combo.on = on, List.of(
-						slider("Size", 0.5, 2, 0.05, () -> style.combo.size, value -> style.combo.size = value, "%.2fx"))));
+				new Feature("Mana forecast", "How many casts your mana is good for", () -> mana.on, on -> mana.on = on, List.of(
+						slider("Show at or below", 1, 100, 1, () -> mana.below, value -> mana.below = value, "%.0f casts"),
+						new Toggle("Seconds until you run dry", () -> mana.dry, on -> mana.dry = on))),
+				new Feature("Buff timers", "Potions, orbs and flares next to the hotbar", () -> buffs.on, on -> buffs.on = on, List.of(
+						new Toggle("Potions", () -> buffs.potions, on -> buffs.potions = on),
+						slider("Potions with less than", 1, 240, 1, () -> buffs.below, value -> buffs.below = value, "%.0f min"),
+						new Toggle("Orbs, lanterns and totems", () -> buffs.orbs, on -> buffs.orbs = on),
+						new Toggle("Flares", () -> buffs.flares, on -> buffs.flares = on),
+						new Choice("Side of the hotbar", List.of("Left", "Right"), () -> buffs.side, value -> buffs.side = value))),
+				new Feature("Cooldown ring", "The held item's ability around your crosshair", () -> ring.on, on -> ring.on = on, List.of(
+						slider("Size", 6, 30, 1, () -> ring.size, value -> ring.size = value, "%.0f"),
+						new Toggle("Flash when it is ready", () -> ring.ready, on -> ring.ready = on)))));
+		return groups;
 	}
 
-	private List<Feature> world() {
+	private Map<String, List<Feature>> world() {
 		Style.Sky sky = style.sky;
 		Style.Saver saver = style.saver;
-		return List.of(
+		Map<String, List<Feature>> groups = new LinkedHashMap<>();
+		groups.put("Scenery", List.of(
 				new Feature("Beautiful SkyBlock", "Your own sky, time of day, fog and block outline", () -> sky.on, on -> sky.on = on, List.of(
 						new Toggle("Own sky color", () -> sky.ownColor, on -> sky.ownColor = on),
 						new Hue("Sky", () -> sky.color, value -> sky.color = value),
@@ -346,14 +385,16 @@ final class CustomizePage extends Page {
 						new Choice("Fog", List.of("Normal", "None", "Hazy", "Thick"), () -> sky.fog, value -> sky.fog = value),
 						new Toggle("Own block outline", () -> sky.outline, on -> sky.outline = on),
 						new Hue("Outline", () -> sky.outlineColor, value -> sky.outlineColor = value),
-						slider("Outline width", 1, 10, 0.5, () -> sky.outlineWidth, value -> sky.outlineWidth = value, "%.1f"))),
+						slider("Outline width", 1, 10, 0.5, () -> sky.outlineWidth, value -> sky.outlineWidth = value, "%.1f")))));
+		groups.put("Performance", List.of(
 				new Feature("Performance mode", "Hides things while your game runs slowly", () -> saver.on, on -> saver.on = on, List.of(
 						slider("Start below", 20, 240, 5, () -> saver.below, value -> saver.below = value, "%.0f FPS"),
 						new Toggle("Always, not only when it is slow", () -> saver.always, on -> saver.always = on),
 						new Toggle("Hide distant players", () -> saver.players, on -> saver.players = on),
 						slider("Players farther than", 4, 64, 2, () -> saver.playerDistance, value -> saver.playerDistance = value, "%.0f blocks"),
 						new Toggle("Hide particles", () -> saver.particles, on -> saver.particles = on),
-						new Toggle("Hide damage numbers", () -> saver.numbers, on -> saver.numbers = on))));
+						new Toggle("Hide damage numbers", () -> saver.numbers, on -> saver.numbers = on)))));
+		return groups;
 	}
 
 	// ---- hand and item looks
@@ -486,10 +527,23 @@ final class CustomizePage extends Page {
 	private void refresh() {
 		rows.clear();
 		clearFields();
-		for (Feature feature : features.get(tab)) {
-			rows.add(new Row(feature, null));
-			if (feature.name.equals(opened)) feature.options.forEach(option -> rows.add(new Row(feature, option)));
-		}
+		features.get(tab).forEach((group, list) -> {
+			for (Feature feature : list) {
+				rows.add(new Row(feature == list.getFirst() ? group : null, feature, null));
+				if (feature.name.equals(opened)) feature.options.forEach(option -> rows.add(new Row(null, feature, option)));
+			}
+		});
+	}
+
+	@Override
+	String section(int index) {
+		return rows.get(index).group;
+	}
+
+	/** The texts name the keys. */
+	@Override
+	void rebound() {
+		build();
 	}
 
 	private void changed() {
@@ -568,6 +622,60 @@ final class CustomizePage extends Page {
 		return value;
 	}
 
+	private static String name(Option any) {
+		return switch (any) {
+			case Slider option -> option.name;
+			case Choice option -> option.name;
+			case Toggle option -> option.name;
+			case Hue option -> option.name;
+			case Words option -> option.name;
+			case Button option -> option.name.get();
+			case Outfit ignored -> "";
+			case Hotkey ignored -> "";
+		};
+	}
+
+	/** Words people may type that are in none of the texts. */
+	private static String more(String feature) {
+		return switch (feature) {
+			case "Performance mode" -> "fps lag boost";
+			case "Slot lock" -> "favorite protect";
+			case "Beautiful SkyBlock" -> "weather night day";
+			case "Item in hand" -> "viewmodel";
+			case "Enchantment glint" -> "shiny";
+			case "Quick wheel" -> "warps shortcuts";
+			default -> "";
+		};
+	}
+
+	/** All features and options for the search. */
+	List<SearchPage.Found> find() {
+		List<SearchPage.Found> found = new ArrayList<>();
+		for (int i = 0; i < features.size(); i++) {
+			int in = i;
+			features.get(i).forEach((group, list) -> list.forEach(feature -> {
+				found.add(new SearchPage.Found("Features", Icon.CUSTOMIZE, feature.name, feature.text, TABS.get(in) + " " + group + " " + more(feature.name), feature.get, () -> {
+					feature.set.accept(!feature.get.getAsBoolean());
+					changed();
+				}, () -> open(in, feature, ""), null, 0));
+				for (Option option : feature.options) {
+					// Keys are in the settings; outfits and buttons only have names that change.
+					if (option instanceof Hotkey || option instanceof Outfit || option instanceof Button) continue;
+					found.add(SearchPage.Found.of("Options", Icon.CUSTOMIZE, name(option), feature.name + "  ·  " + TABS.get(in), "", () -> open(in, feature, name(option))));
+				}
+			}));
+		}
+		return found;
+	}
+
+	private static void open(int tab, Feature feature, String option) {
+		CustomizePage.tab = tab;
+		opened = feature.options.isEmpty() ? "" : feature.name;
+		wanted = option;
+		wantedIn = feature.name;
+		SearchPage.go(MainScreen.Part.CUSTOMIZE, "");
+	}
+
 	private static Area control(Area row) {
 		int width = Math.min(210, row.width() * 11 / 20);
 		return new Area(row.right() - 10 - width, row.y() + 5, width, 18);
@@ -607,15 +715,7 @@ final class CustomizePage extends Page {
 		graphics.fill(row.x() + 4, row.y() - 4, row.x() + 5, row.bottom(), Ui.alpha(Ui.ACCENT, 0x70));
 		Area control = control(inner);
 		int middle = inner.y() + 11;
-		String name = switch (data.option) {
-			case Slider option -> option.name;
-			case Choice option -> option.name;
-			case Toggle option -> option.name;
-			case Hue option -> option.name;
-			case Words option -> option.name;
-			case Button option -> option.name.get();
-			case Outfit ignored -> "";
-		};
+		String name = name(data.option);
 		int right = data.option instanceof Toggle ? inner.right() - 36 : data.option instanceof Button ? inner.right() - 70 : control.x() - 6;
 		Ui.text(graphics, Type.BODY, Ui.trim(Type.BODY, name, right - inner.x()), inner.x(), middle, data.feature.get.getAsBoolean() ? Ui.TEXT : Ui.FAINT);
 		switch (data.option) {
@@ -665,6 +765,7 @@ final class CustomizePage extends Page {
 				if (!empty) button(graphics, wear(inner), "Wear", true, mouseX, mouseY);
 				button(graphics, save(inner), sure == option.index ? "Replace?" : "Save", false, mouseX, mouseY);
 			}
+			case Hotkey option -> hotkey(graphics, inner, "Hotkey", option.key, mouseX, mouseY);
 			case Button option -> button(graphics, new Area(inner.right() - 60, control.y(), 50, 18), option.label, false, mouseX, mouseY);
 		}
 	}
@@ -731,6 +832,9 @@ final class CustomizePage extends Page {
 			}
 			case Outfit option -> {
 				if (!clickOutfit(option.index, inner, x, y)) return false;
+			}
+			case Hotkey option -> {
+				return clickHotkey(inner, option.key, x, y);
 			}
 			case Words ignored -> {
 				return false;

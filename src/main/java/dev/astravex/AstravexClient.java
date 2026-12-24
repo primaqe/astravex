@@ -210,6 +210,8 @@ public final class AstravexClient implements ClientModInitializer {
 				.then(page("flips", MainScreen.Part.FLIPS, 0)).then(page("collections", MainScreen.Part.GOALS, 0)).then(page("skills", MainScreen.Part.GOALS, 1))
 				.then(page("accessories", MainScreen.Part.GOALS, 2)).then(page("museum", MainScreen.Part.GOALS, 3))
 				.then(ClientCommands.literal("update").executes(context -> open(MainScreen.Part.SETTINGS, "")))
+				.then(ClientCommands.literal("search").then(ClientCommands.argument("text", StringArgumentType.greedyString())
+						.executes(context -> open(MainScreen.Part.SEARCH, StringArgumentType.getString(context, "text")))))
 				.then(ClientCommands.literal("find").then(ClientCommands.argument("item", StringArgumentType.greedyString())
 						.executes(context -> open(MainScreen.Part.ITEMS, StringArgumentType.getString(context, "item")))))
 				.then(ClientCommands.literal("finish").executes(context -> {

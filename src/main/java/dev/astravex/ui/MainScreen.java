@@ -3,7 +3,6 @@ package dev.astravex.ui;
 import dev.astravex.Astravex;
 import dev.astravex.Style;
 import dev.astravex.Watcher;
-import dev.astravex.game.Text;
 import dev.astravex.ui.Ui.Icon;
 import dev.astravex.ui.Ui.Type;
 import net.minecraft.client.Minecraft;
@@ -16,6 +15,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Util;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -24,18 +24,23 @@ import java.util.stream.Stream;
 public final class MainScreen extends Screen {
 	private static final int NAV_WIDTH = 116;
 
-	/** The parts of the mod in the order of the menu. */
+	/** The parts of the mod in the order of the menu, with what belongs together next to each other. */
 	public enum Part {
-		ITEMS("Items", Icon.ITEMS), CRAFTING("Crafting", Icon.CRAFT), MONEY("Money", Icon.MONEY), TRADES("Trades", Icon.TRADES), FLIPS("Craft flips", Icon.FLIPS), GOALS("Goals", Icon.GOALS),
-		READY("Ready check", Icon.READY), GHOSTS("Ghost runs", Icon.GHOST), LAB("Gear lab", Icon.LAB), BESTIARY("Bestiary", Icon.BESTIARY), SIZE("Player size", Icon.SIZE), CUSTOMIZE("Customize", Icon.CUSTOMIZE),
-		SETTINGS("Settings", Icon.SETTINGS),
-		/** Only opens with its command and has no place in the menu. */
-		HELP("Commands", Icon.SEARCH);
+		ITEMS("Inventory", "Items", Icon.ITEMS), CRAFTING("Inventory", "Crafting", Icon.CRAFT),
+		MONEY("Economy", "Money", Icon.MONEY), TRADES("Economy", "Trades", Icon.TRADES), FLIPS("Economy", "Craft flips", Icon.FLIPS),
+		GOALS("Progress", "Goals", Icon.GOALS), BESTIARY("Progress", "Bestiary", Icon.BESTIARY),
+		READY("Fights and runs", "Ready check", Icon.READY), LAB("Fights and runs", "Gear lab", Icon.LAB), GHOSTS("Fights and runs", "Ghost runs", Icon.GHOST),
+		SIZE("Looks", "Player size", Icon.SIZE), CUSTOMIZE("Looks", "Customize", Icon.CUSTOMIZE),
+		SETTINGS("", "Settings", Icon.SETTINGS),
+		/** These two have no place in the list. */
+		HELP("", "Commands", Icon.SEARCH), SEARCH("", "Search", Icon.SEARCH);
 
+		final String group;
 		final String title;
 		final Icon icon;
 
-		Part(String title, Icon icon) {
+		Part(String group, String title, Icon icon) {
+			this.group = group;
 			this.title = title;
 			this.icon = icon;
 		}
@@ -54,19 +59,22 @@ public final class MainScreen extends Screen {
 		return Stream.of(Part.values()).filter(part -> switch (part) {
 			case FLIPS -> goals.flips;
 			case GOALS -> goals.collections || goals.skills || goals.accessories || goals.museum;
-			case HELP -> false;
+			case HELP, SEARCH -> false;
 			default -> true;
 		}).toList();
 	}
 
 	private final Astravex mod;
 	private final Watcher watcher;
-	private final String query;
+	private String query;
 	private Area nav;
 	private Area main;
 	private Page page;
 	/** Smaller on small screens, so that all parts fit. */
 	private int navRow;
+	/** Space between two groups. With enough of it they have titles, otherwise only a line. */
+	private int navGap;
+	private boolean pricesShown;
 	private double marker = -1;
 	private long lastFrame = Util.getMillis();
 
@@ -77,7 +85,18 @@ public final class MainScreen extends Screen {
 		this.watcher = watcher;
 		this.query = query;
 		if (part != null) last = part;
-		else if (last == Part.HELP) last = Part.ITEMS;
+		else if (hidden(last)) last = Part.ITEMS;
+	}
+
+	private static boolean hidden(Part part) {
+		return part == Part.HELP || part == Part.SEARCH;
+	}
+
+	/** Opens a part from anywhere, also from the live view. */
+	void go(Part part, String query) {
+		this.query = query;
+		last = part;
+		layout();
 	}
 
 	@Override
@@ -97,13 +116,20 @@ public final class MainScreen extends Screen {
 		int x = (width - totalWidth) / 2;
 		int y = (height - totalHeight) / 2;
 		nav = new Area(x, y, NAV_WIDTH, totalHeight);
-		navRow = Math.min(19, (totalHeight - 36 - 48) / (parts().size() - 1));
+		int room = totalHeight - 36 - 44;
+		int rows = parts().size() - 1;
+		int groups = (int) parts().stream().map(part -> part.group).distinct().count() - 1;
+		navGap = (room - 16 - groups * 15) / rows >= 14 ? 15 : 5;
+		navRow = Math.min(19, titled() ? (room - 16 - groups * navGap) / rows : (totalHeight - 64 - (groups - 1) * navGap) / (rows + 1));
+		// Then the age of the prices is only in the settings.
+		pricesShown = navRow >= 12;
+		if (!pricesShown) navRow = Math.min(12, (totalHeight - 52 - (groups - 1) * navGap) / (rows + 1));
 		main = live() ? new Area(10, y, Math.min(330, width / 2), totalHeight) : new Area(x + NAV_WIDTH + 6, y, totalWidth - NAV_WIDTH - 6, totalHeight);
 		open(last);
 	}
 
 	void open(Part part) {
-		if (part != Part.HELP && !parts().contains(part)) part = Part.CUSTOMIZE;
+		if (!hidden(part) && !parts().contains(part)) part = Part.CUSTOMIZE;
 		last = part;
 		page = switch (part) {
 			case ITEMS -> new ItemsPage(main, mod, query);
@@ -118,6 +144,7 @@ public final class MainScreen extends Screen {
 			case BESTIARY -> new BestiaryPage(main, mod);
 			case SIZE -> new SizePage(main, mod);
 			case HELP -> new HelpPage(main);
+			case SEARCH -> new SearchPage(main, mod, query, parts());
 			case CUSTOMIZE -> new CustomizePage(main, mod);
 			case SETTINGS -> new SettingsPage(main, mod, watcher.updater());
 		};
@@ -135,9 +162,28 @@ public final class MainScreen extends Screen {
 		return GhostPage.finish(mod);
 	}
 
+	/** Small screens only have room for the icon. */
+	private Area searchBox() {
+		return titled() ? new Area(nav.x() + 7, nav.y() + 31, nav.width() - 14, 16) : new Area(nav.right() - 21, nav.y() + 10, 15, 15);
+	}
+
+	private boolean titled() {
+		return navGap > 5;
+	}
+
+	private boolean first(Part part) {
+		int index = parts().indexOf(part);
+		return index == 0 || !parts().get(index - 1).group.equals(part.group);
+	}
+
 	private Area navRow(Part part) {
-		int y = part == Part.SETTINGS ? nav.bottom() - 8 - navRow : nav.y() + 36 + parts().indexOf(part) * navRow;
-		return new Area(nav.x() + 6, y, nav.width() - 12, navRow - 2);
+		int y = nav.bottom() - 8 - navRow;
+		if (part != Part.SETTINGS) {
+			List<Part> before = parts().subList(0, parts().indexOf(part) + 1);
+			int gaps = (int) before.stream().filter(this::first).count() - (titled() ? 0 : 1);
+			y = nav.y() + (titled() ? 50 : 36) + (before.size() - 1) * navRow + gaps * navGap;
+		}
+		return new Area(nav.x() + 6, y, nav.width() - 12, navRow > 13 ? navRow - 2 : navRow);
 	}
 
 	@Override
@@ -181,22 +227,43 @@ public final class MainScreen extends Screen {
 		Ui.text(graphics, Type.TITLE, "Astra", nav.x() + 29, nav.y() + 9, Ui.TEXT);
 		Ui.text(graphics, Type.TITLE, "vex", nav.x() + 29 + Ui.width(Type.TITLE, "Astra"), nav.y() + 9, Ui.ACCENT_TEXT);
 
-		if (last != Part.HELP) {
+		Area search = searchBox();
+		boolean onSearch = search.contains(mouseX, mouseY);
+		if (titled()) {
+			Ui.surface(graphics, search.x(), search.y(), search.width(), search.height(), onSearch || last == Part.SEARCH);
+			Ui.icon(graphics, Icon.SEARCH, search.x() + 6, search.y() + 4, 8, onSearch ? Ui.TEXT : Ui.FAINT);
+			Ui.text(graphics, Type.BODY, "Search", search.x() + 18, search.y() + 5, onSearch ? Ui.TEXT : Ui.MUTED);
+			Ui.right(graphics, Type.SMALL, "Ctrl F", search.right() - 6, search.y() + 5, Ui.FAINT);
+		} else {
+			if (onSearch || last == Part.SEARCH) Ui.round(graphics, search.x(), search.y(), search.width(), search.height(), 4, Ui.ELEMENT);
+			Ui.icon(graphics, Icon.SEARCH, search.x() + 3, search.y() + 3, 9, onSearch || last == Part.SEARCH ? Ui.ACCENT_TEXT : Ui.MUTED);
+		}
+		if (hidden(last)) {
+			marker = -1;
+		} else {
 			int target = navRow(last).y();
 			marker = marker < 0 ? target : Ui.approach(marker, target, seconds, 18);
-			Ui.round(graphics, nav.x() + 6, (int) Math.round(marker), nav.width() - 12, navRow - 2, 4, Ui.alpha(last.icon.color, 0x38));
+			Ui.round(graphics, nav.x() + 6, (int) Math.round(marker), nav.width() - 12, navRow(last).height(), 4, Ui.alpha(last.icon.color, 0x38));
 		}
 		for (Part part : parts()) {
 			Area row = navRow(part);
+			if (first(part) && part != Part.SETTINGS) {
+				if (titled()) {
+					Ui.text(graphics, Type.SMALL, part.group, row.x() + 7, row.y() - 9, Ui.FAINT);
+					int line = row.x() + 13 + Ui.width(Type.SMALL, part.group);
+					Ui.hairline(graphics, line, row.y() - 5, row.right() - 4 - line, Ui.DIVIDER);
+				} else if (part != parts().getFirst()) {
+					Ui.hairline(graphics, row.x() + 4, row.y() - 4, row.width() - 8, Ui.DIVIDER);
+				}
+			}
 			boolean over = row.contains(mouseX, mouseY);
 			if (over && part != last) Ui.round(graphics, row.x(), row.y(), row.width(), row.height(), 4, Ui.ELEMENT);
 			Ui.icon(graphics, part.icon, row.x() + 7, row.y() + (row.height() - 9) / 2, 9, part.icon.color);
 			Ui.text(graphics, part == last ? Type.BOLD : Type.BODY, part.title, row.x() + 22, row.y() + (row.height() - 7) / 2, part == last ? 0xFFFFFFFF : over ? Ui.TEXT : Ui.MUTED);
 		}
 		Area settings = navRow(Part.SETTINGS);
-		Ui.hairline(graphics, settings.x() + 4, settings.y() - 18, settings.width() - 8, Ui.DIVIDER);
-		String prices = mod.market.time() == 0 ? "No prices yet" : "Prices: " + Text.ago(mod.market.time(), System.currentTimeMillis());
-		Ui.text(graphics, Type.SMALL, prices, settings.x() + 7, settings.y() - 12, Ui.FAINT);
+		Ui.hairline(graphics, settings.x() + 4, settings.y() - (pricesShown ? 18 : 5), settings.width() - 8, Ui.DIVIDER);
+		if (pricesShown) Ui.text(graphics, Type.SMALL, SettingsPage.prices(mod), settings.x() + 7, settings.y() - 12, Ui.FAINT);
 	}
 
 	private void click() {
@@ -205,10 +272,15 @@ public final class MainScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+		if (event.button() != 0) return page.otherButton(event) || super.mouseClicked(event, doubleClick);
 		for (Part part : parts()) {
 			if (live() || !navRow(part).contains(event.x(), event.y())) continue;
-			open(part);
+			go(part, query);
+			click();
+			return true;
+		}
+		if (!live() && searchBox().contains(event.x(), event.y())) {
+			go(Part.SEARCH, "");
 			click();
 			return true;
 		}
@@ -221,12 +293,12 @@ public final class MainScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-		return page.drag(event.x()) || super.mouseDragged(event, dx, dy);
+		return page.move(event.x(), event.y()) || super.mouseDragged(event, dx, dy);
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		page.release();
+		page.letGo();
 		return super.mouseReleased(event);
 	}
 
@@ -238,6 +310,10 @@ public final class MainScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (event.key() == GLFW.GLFW_KEY_F && minecraft.hasControlDown() && !page.waiting()) {
+			go(Part.SEARCH, "");
+			return true;
+		}
 		return page.key(event) || super.keyPressed(event);
 	}
 

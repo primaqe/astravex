@@ -262,4 +262,12 @@ final class GoalsPage extends Page {
 		MainScreen.run((mod.market.of(id).bazaar() ? "bz " : "ahs ") + mod.catalog.name(id));
 		return true;
 	}
+
+	/** The tabs for the search. */
+	static List<SearchPage.Found> find() {
+		return TABS.stream().map(name -> SearchPage.Found.of("Pages", Ui.Icon.GOALS, name, SearchPage.help(name), "goals", () -> {
+			tab = TABS.indexOf(name);
+			SearchPage.go(MainScreen.Part.GOALS, "");
+		})).toList();
+	}
 }

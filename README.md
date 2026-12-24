@@ -25,8 +25,9 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 
 | Tab | Features |
 |---|---|
-| Looks | Item in hand (place, turn and size, also per item), swing style, item looks (name, dye, texture), trails and auras, pet style, giant camera, capes and wings (still, moving or your own GIF), hats and halos, enchantment glint, shoulder buddy, emotes (hold B), item inspect (hold H), outfit saver |
-| Interface | Theme, menu themes for chests, slot lock and binding, the flips and goals pages, scoreboard and player list, better tooltips, quick wheel (hold V), event island, pet XP card, bestiary tracker |
+| Looks | Items: item in hand (place, turn and size, also per item), item looks (name, dye, texture), enchantment glint, swing style, item inspect (hold H). You: capes and wings (still, moving or your own GIF), hats and halos, trails and auras, emotes (hold B), giant camera. Pets: pet style, shoulder buddy. Plus the outfit saver |
+| Interface | Theme, menu themes for chests, better tooltips, slot lock and binding, quick wheel (hold V), scoreboard and player list, event island |
+| Progress | Collection tracker, skill goals, bestiary tracker, pet XP card, accessory helper, museum helper, craft flips |
 | Fights | Buff timers, mana forecast, Damage numbers and record hit, cooldown ring, slayer card, hit feedback, health warning, combo meter |
 | World | Sky, time of day, fog and block outline, performance mode |
 
@@ -37,6 +38,10 @@ Off at first: trails, hit feedback, capes and wings, hats, glint, shoulder buddy
 ![Slot binding, menu theme, buff timers and craft flips](docs/new.png)
 
 **Your own cape or wings:** put a PNG, JPG or GIF (capes only) into `config/astravex/pictures` (there is a button for the folder) and choose it under `Cape and wings`. A cape is 10 wide and 16 high; for wings, draw the right one with the shoulder at the left edge.
+**Search:** the magnifier in the menu, Ctrl+F or `/avx search` finds features, single options, settings, commands, your items and recipes, and a click takes you there.
+
+**Hotkeys:** every key can be changed in the options of its feature, or all of them in `/avx settings`.
+
 **Slot lock:** open your inventory and press L over a slot to lock it. Hold L and move to the hotbar to bind the two: a shift-click then swaps them. L does nothing outside the inventory, but locked slots stay protected everywhere, also from dropping. In dungeons the drop key stays free, as it uses your class ability there.
 **Outfits:** six places for everything on the Looks tab and your player size. `/avx outfit <1-6>` puts one on.
 

@@ -283,6 +283,13 @@ public class LocksGameTest implements FabricClientGameTest {
 			shot(context, "k-help-clicked");
 			context.setScreen(() -> null);
 
+			// ---- the search also knows what the player owns
+			command(context, "/avx search hyperion");
+			context.waitForScreen(MainScreen.class);
+			context.waitTicks(5);
+			shot(context, "k-search-own");
+			context.setScreen(() -> null);
+
 			// ---- everything off
 			style(context, style -> {
 				style.locks.on = style.buffs.on = style.mana.on = false;
