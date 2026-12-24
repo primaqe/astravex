@@ -7,6 +7,8 @@ import dev.astravex.feature.GearLab;
 import dev.astravex.feature.GhostRuns;
 import dev.astravex.feature.Collections;
 import dev.astravex.feature.MoneyCoach;
+import dev.astravex.extra.Extras;
+import dev.astravex.feature.ShoppingList;
 import dev.astravex.feature.Skills;
 import dev.astravex.Style;
 import dev.astravex.feature.PetXp;
@@ -36,14 +38,78 @@ public final class Hud {
 	}
 
 	/** @param more a second line, or null */
-	private record Card(Icon icon, String title, String value, int valueColor, String text, String more) {
+	private record Card(Icon icon, String title, String value, int valueColor, String text, String more, List<Entry> list) {
 		Card(Icon icon, String title, String value, int valueColor, String text) {
-			this(icon, title, value, valueColor, text, null);
+			this(icon, title, value, valueColor, text, null, List.of());
+		}
+
+		Card(Icon icon, String title, String value, int valueColor, String text, String more) {
+			this(icon, title, value, valueColor, text, more, List.of());
 		}
 
 		int height() {
-			return more == null ? 28 : 38;
+			return !list.isEmpty() ? 21 + list.size() * 10 : more == null ? 28 : 38;
 		}
+	}
+
+	private record Entry(String name, String value) {
+	}
+
+	private static String callout;
+	private static long calloutTime;
+	private static double copiedX;
+	private static double copiedY;
+	private static long copiedTime;
+
+	/** Shows a few words large in the middle of the screen. */
+	public static void callout(String text) {
+		callout = text;
+		calloutTime = System.currentTimeMillis();
+		if (Extras.style().callouts.sound) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.4f, 0.6f));
+	}
+
+	private static void drawCallout(GuiGraphicsExtractor graphics) {
+		Style.Callouts style = Extras.style().callouts;
+		double age = (System.currentTimeMillis() - calloutTime) / 1000.0;
+		if (callout == null || !style.on || age > style.seconds) return;
+		double shown = Ui.easeOut(age / 0.18) * Math.clamp((style.seconds - age) / 0.3, 0, 1);
+		Type type = List.of(Type.TITLE, Type.BIG, Type.HUGE).get(Math.clamp(style.size, 0, 2));
+		Component text = Ui.rich(type, Component.literal(callout), 0xFF000000 | style.color);
+		int width = Ui.width(text);
+		int x = (graphics.guiWidth() - width) / 2;
+		// Long texts on small screens get smaller, everything else is drawn in its exact size.
+		float scale = Math.min(1, (graphics.guiWidth() - 20f) / width);
+		int alpha = (int) (shown * 255);
+		if (alpha < 8) return;
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(scale < 1 ? 10 : x, Math.round(graphics.guiHeight() * style.height - (1 - shown) * 6));
+		if (scale < 1) graphics.pose().scale(scale, scale);
+		int tall = style.size == 0 ? 9 : style.size == 1 ? 16 : 23;
+		Ui.shadow(graphics, -6, 2 - tall, width + 12, tall + 8, (int) (shown * 0x90) << 24);
+		graphics.text(Minecraft.getInstance().font, text, 0, 0, alpha << 24 | 0xFFFFFF, true);
+		graphics.pose().popMatrix();
+	}
+
+	/** A message in the chat was copied. */
+	public static void copied(double x, double y) {
+		copiedX = x;
+		copiedY = y;
+		copiedTime = System.currentTimeMillis();
+	}
+
+	/** Above the chat's text. */
+	public static void drawCopied(GuiGraphicsExtractor graphics) {
+		double age = (System.currentTimeMillis() - copiedTime) / 1000.0;
+		if (age > 1) return;
+		int alpha = (int) (Math.clamp((1 - age) / 0.3, 0, 1) * 255);
+		int width = Ui.width(Type.BODY, "Copied") + 14;
+		int x = (int) copiedX + 8;
+		int y = (int) (copiedY - 14 - Ui.easeOut(age / 0.3) * 4);
+		if (alpha < 8) return;
+		graphics.nextStratum();
+		Ui.round(graphics, x, y, width, 15, 7, Ui.alpha(0x111117, alpha * 9 / 10));
+		Ui.border(graphics, x, y, width, 15, 7, Ui.alpha(Ui.ACCENT, alpha * 2 / 3));
+		Ui.text(graphics, Type.BODY, "Copied", x + 7, y + 4, Ui.alpha(Ui.TEXT, alpha));
 	}
 
 	private static final List<Notice> NOTICES = new ArrayList<>();
@@ -69,6 +135,7 @@ public final class Hud {
 		if (!SideBoard.listShown() && !(Minecraft.getInstance().gui.screen() instanceof MainScreen screen && screen.live())) {
 			drawCards(graphics, mod, cards(mod, watcher));
 			drawNotices(graphics, Island.bottom());
+			drawCallout(graphics);
 			graphics.nextStratum();
 		}
 		Island.draw(graphics);
@@ -125,6 +192,14 @@ public final class Hud {
 			cards.add(new Card(Icon.GOALS, done ? collection.name() : collection.name() + " " + collection.tier(), done ? "Maxed" : collection.seconds() < 0 ? "..." : Text.duration(collection.seconds()), done ? Ui.GOOD : Ui.ACCENT_TEXT,
 					(done ? Text.count(collection.have()) + " collected" : Text.count(collection.left()) + " left") + (collection.perHour() > 0 ? "  ·  " + Text.coins(collection.perHour()) + "/h" : "")));
 		}
+		Style.Shopping shopping = mod.settings().style.shopping;
+		if (shopping.on && shopping.card && mod.shopping().left() > 0) {
+			List<Entry> list = new ArrayList<>();
+			List<ShoppingList.Need> needs = mod.shopping().sorted().stream().filter(need -> !need.done()).toList();
+			int most = Math.max(1, Math.round(shopping.lines));
+			for (ShoppingList.Need need : needs.subList(0, Math.min(most, needs.size()))) list.add(new Entry(mod.catalog.name(need.id), Text.coins(need.got) + "/" + Text.coins(need.need)));
+			cards.add(new Card(Icon.CART, "Shopping list", needs.size() + " left", Ui.ACCENT_TEXT, "", null, list));
+		}
 		MoneyCoach.Session session = mod.coach().current();
 		if (mod.settings().moneyHud && session != null) {
 			boolean enough = session.seconds >= 60;
@@ -151,6 +226,11 @@ public final class Hud {
 			Ui.icon(graphics, card.icon, x + 8, y + 5, 8, card.icon.color);
 			Ui.right(graphics, Type.BOLD, card.value, x + WIDTH - 8, y + 6, card.valueColor);
 			Ui.text(graphics, Type.BODY, Ui.trim(Type.BODY, card.title, WIDTH - 34 - Ui.width(Type.BOLD, card.value)), x + 21, y + 6, Ui.TEXT);
+			for (int i = 0; i < card.list.size(); i++) {
+				Entry entry = card.list.get(i);
+				Ui.right(graphics, Type.SMALL, entry.value, x + WIDTH - 8, y + 18 + i * 10, Ui.TEXT);
+				Ui.text(graphics, Type.SMALL, Ui.trim(Type.SMALL, entry.name, WIDTH - 22 - Ui.width(Type.SMALL, entry.value)), x + 8, y + 18 + i * 10, Ui.MUTED);
+			}
 			Ui.text(graphics, Type.SMALL, Ui.trim(Type.SMALL, card.text, WIDTH - 16), x + 8, y + 17, Ui.MUTED);
 			if (card.more != null) Ui.text(graphics, Type.SMALL, Ui.trim(Type.SMALL, card.more, WIDTH - 16), x + 8, y + 27, Ui.MUTED);
 			y += card.height() + 4;

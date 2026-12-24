@@ -2,10 +2,12 @@ package dev.astravex.ui;
 
 import dev.astravex.Astravex;
 import dev.astravex.Style;
+import dev.astravex.extra.ArmorMatch;
 import dev.astravex.extra.Buddy;
 import dev.astravex.extra.Capes;
 import dev.astravex.extra.Extras;
 import dev.astravex.extra.Hats;
+import dev.astravex.extra.NameTags;
 import dev.astravex.extra.Outfits;
 import dev.astravex.extra.Skins;
 import dev.astravex.game.Catalog;
@@ -150,6 +152,8 @@ final class CustomizePage extends Page {
 		Style.Hat hat = style.hat;
 		Style.Glint glint = style.glint;
 		Style.Buddy buddy = style.buddy;
+		Style.NameTag tag = style.nameTag;
+		Style.Match match = style.match;
 		List<String> capes = Capes.capes();
 		List<String> wings = Capes.wings();
 		List<Option> outfits = new ArrayList<>();
@@ -217,7 +221,19 @@ final class CustomizePage extends Page {
 						new Toggle("Turn the camera to see me", () -> style.emotes.camera, on -> style.emotes.camera = on))),
 				new Feature("Giant camera", "The F5 view moves back with your player size", () -> view.on, on -> view.on = on, List.of(
 						new Toggle("Follow my player size", () -> view.follow, on -> view.follow = on),
-						slider("Distance", 0.3, 4, 0.1, () -> view.distance, value -> view.distance = value, "%.1fx")))));
+						slider("Distance", 0.3, 4, 0.1, () -> view.distance, value -> view.distance = value, "%.1fx"))),
+				new Feature("Name style", "Your own name in your colors, only for you", () -> tag.on, on -> tag.on = on, List.of(
+						new Choice("Colors", List.of("One", "Two", "Rainbow"), () -> tag.kind, value -> tag.kind = value),
+						new Hue("First color", () -> tag.first, value -> tag.first = value),
+						new Hue("Second color", () -> tag.second, value -> tag.second = value),
+						new Choice("Icon", NameTags.ICONS, () -> tag.icon, value -> tag.icon = value),
+						new Toggle("The colors move (not in the chat)", () -> tag.moving, on -> tag.moving = on),
+						new Toggle("Bold", () -> tag.bold, on -> tag.bold = on),
+						new Toggle("Glow behind the letters", () -> tag.glow, on -> tag.glow = on),
+						new Toggle("In the chat", () -> tag.chat, on -> tag.chat = on),
+						new Toggle("In the player list", () -> tag.list, on -> tag.list = on),
+						new Toggle("Above my head in F5", () -> tag.head, on -> tag.head = on))),
+				new Feature("Fitting room", "Try on armor, dyes and helmet skins, see /avx fitting", () -> style.fitting, on -> style.fitting = on, List.of())));
 		groups.put("Pets", List.of(
 				new Feature("Pet style", "Scale your pet, hide it or let it glow", () -> pet.on, on -> pet.on = on, List.of(
 						slider("Size", 0.3, 5, 0.1, () -> pet.size, value -> pet.size = value, "%.1fx"),
@@ -228,6 +244,15 @@ final class CustomizePage extends Page {
 						slider("Size", 0.4, 2.5, 0.05, () -> buddy.size, value -> buddy.size = value, "%.2fx"),
 						new Button(() -> Buddy.there() ? "Your pet is there" : "Summon a pet to see it", "Hide pet", () -> pet.on = pet.hide = true)))));
 		groups.put("Whole looks", List.of(
+				new Feature("Match my armor", "Everything you have switched on gets the colors of your armor", () -> match.on, on -> match.on = on, List.of(
+						new Button(() -> "Changed a color since?", "Match", ArmorMatch::again),
+						new Toggle("Cape", () -> match.cape, on -> match.cape = on),
+						new Toggle("Wings", () -> match.wings, on -> match.wings = on),
+						new Toggle("Hat", () -> match.hat, on -> match.hat = on),
+						new Toggle("Trail and aura", () -> match.trail, on -> match.trail = on),
+						new Toggle("Enchantment glint", () -> match.glint, on -> match.glint = on),
+						new Toggle("Menu theme", () -> match.menu, on -> match.menu = on),
+						new Toggle("Theme of Astravex", () -> match.theme, on -> match.theme = on))),
 				new Feature("Outfit saver", "Everything on this tab and your player size, saved as a look", () -> style.outfits.on, on -> style.outfits.on = on, outfits)));
 		return groups;
 	}
@@ -240,6 +265,19 @@ final class CustomizePage extends Page {
 		Style.Menu menu = style.menu;
 		Style.Locks locks = style.locks;
 		List<String> menus = Capes.menus();
+		Style.Chat chat = style.chat;
+		Style.Callouts callouts = style.callouts;
+		List<Option> calls = new ArrayList<>(List.of(
+				new Choice("Size", List.of("Small", "Large", "Huge"), () -> callouts.size, value -> callouts.size = value),
+				slider("Seconds", 0.5, 8, 0.1, () -> callouts.seconds, value -> callouts.seconds = value, "%.1f"),
+				slider("Height on the screen", 0.1, 0.9, 0.01, () -> callouts.height, value -> callouts.height = value, "%.2f"),
+				new Hue("Color", () -> callouts.color, value -> callouts.color = value),
+				new Toggle("Sound", () -> callouts.sound, on -> callouts.sound = on),
+				new Button(() -> "See it in the live view", "Test", () -> Hud.callout("§eAll blood mobs are out"))));
+		for (int i = 0; i < callouts.rules.size(); i++) {
+			int index = i;
+			calls.add(new Words("Message " + (i + 1), "part of it = &ewhat to show", () -> callouts.rules.get(index), value -> callouts.rules.set(index, value)));
+		}
 		List<Option> wheel = new ArrayList<>();
 		wheel.add(new Hotkey(Hotkeys.get("wheel")));
 		while (style.wheel.entries.size() < 8) style.wheel.entries.add(new Style.Shortcut("", ""));
@@ -304,12 +342,27 @@ final class CustomizePage extends Page {
 						new Toggle("Dark auctions", () -> island.auction, on -> island.auction = on),
 						new Toggle("Festivals and other big events", () -> island.big, on -> island.big = on),
 						new Toggle("Finished forge items", () -> island.forge, on -> island.forge = on),
-						new Toggle("Party invites", () -> island.invites, on -> island.invites = on)))));
+						new Toggle("Party invites", () -> island.invites, on -> island.invites = on))),
+				new Feature("Big callouts", "Important messages in a few large words", () -> callouts.on, on -> callouts.on = on, calls)));
+		groups.put("Chat", List.of(
+				new Feature("Clean chat", "Stacks repeated messages and hides the spam you choose", () -> chat.on, on -> chat.on = on, List.of(
+						new Toggle("Stack repeated messages", () -> chat.stack, on -> chat.stack = on),
+						slider("If they come within", 5, 600, 5, () -> chat.within, value -> chat.within = value, "%.0f s"),
+						new Toggle("Show the time", () -> chat.time, on -> chat.time = on),
+						new Toggle("Copy a message with a click", () -> chat.copy, on -> chat.copy = on),
+						new Toggle("Hide lobby joins", () -> chat.lobby, on -> chat.lobby = on),
+						new Toggle("Hide warping and server names", () -> chat.travel, on -> chat.travel = on),
+						new Toggle("Hide bazaar and auction progress", () -> chat.bazaar, on -> chat.bazaar = on),
+						new Toggle("Hide ability damage and cooldowns", () -> chat.abilities, on -> chat.abilities = on),
+						new Toggle("Hide kill combo", () -> chat.combo, on -> chat.combo = on),
+						new Toggle("Hide sales and announcements", () -> chat.ads, on -> chat.ads = on),
+						new Words("Hide messages with", "words, separated by commas", () -> chat.words, value -> chat.words = value)))));
 		return groups;
 	}
 
 	private Map<String, List<Feature>> progress() {
 		Style.Goals goals = style.goals;
+		Style.Belongings own = style.belongings;
 		Map<String, List<Feature>> groups = new LinkedHashMap<>();
 		groups.put("Goals", List.of(
 				new Feature("Collection tracker", "Time to the next tier, see /avx collections", () -> goals.collections, on -> goals.collections = on, List.of(
@@ -323,6 +376,27 @@ final class CustomizePage extends Page {
 				new Feature("Accessory helper", "The cheapest magical power, see /avx accessories", () -> goals.accessories, on -> goals.accessories = on, List.of()),
 				new Feature("Museum helper", "Most XP for your coins, see /avx museum", () -> goals.museum, on -> goals.museum = on, List.of()),
 				new Feature("Craft flips", "What sells for more than its parts cost, see /avx flips", () -> goals.flips, on -> goals.flips = on, List.of())));
+		groups.put("Your items", List.of(
+				new Feature("Item history", "What came and went, see /avx history", () -> own.history, on -> own.history = on, List.of(
+						new Button(() -> mod.history().size() + " entries", "Clear", () -> mod.history().clear()))),
+				new Feature("Loan book", "What you lent and borrowed, see /avx loans", () -> own.loans, on -> own.loans = on, List.of(
+						new Toggle("Remind me when the player is online", () -> own.reminder, on -> own.reminder = on))),
+				new Feature("Item story", "Since when you have an item, its price and kills", () -> own.story, on -> own.story = on, List.of(
+						new Toggle("Kills with it", () -> own.kills, on -> own.kills = on))),
+				new Feature("Finish this item", "What an item still lacks, see /avx upgrades", () -> own.finish, on -> own.finish = on, List.of()),
+				new Feature("Shopping list", "Ticks itself off, see /avx shopping", () -> style.shopping.on, on -> style.shopping.on = on, List.of(
+						new Toggle("Card on the screen", () -> style.shopping.card, on -> style.shopping.card = on),
+						slider("Lines on the card", 1, 12, 1, () -> style.shopping.lines, value -> style.shopping.lines = value, "%.0f"))),
+				new Feature("Storage tidy-up", "Stacks that could lie together, see /avx tidy", () -> own.tidy, on -> own.tidy = on, List.of())));
+		groups.put("Money", List.of(
+				new Feature("Order watch", "Knows when a bazaar order was outbid, see /avx orders", () -> style.orders.on, on -> style.orders.on = on, List.of(
+						new Toggle("Tell me at once", () -> style.orders.notice, on -> style.orders.notice = on))),
+				new Feature("Sell planner", "The best way to sell your piles, see /avx sell", () -> style.seller, on -> style.seller = on, List.of()),
+				new Feature("Price jump alert", "When something you own suddenly rises or falls", () -> style.jumps.on, on -> style.jumps.on = on, List.of(
+						slider("From a change of", 5, 200, 5, () -> style.jumps.percent, value -> style.jumps.percent = value, "%.0f%%"),
+						slider("If all of it is worth", 0.1, 50, 0.1, () -> style.jumps.worth, value -> style.jumps.worth = value, "%.1fM"))),
+				new Feature("Chest value", "Profit of dungeon and Kuudra reward chests", () -> style.chests.on, on -> style.chests.on = on, List.of(
+						new Toggle("Light up the best one", () -> style.chests.best, on -> style.chests.best = on)))));
 		return groups;
 	}
 
@@ -644,6 +718,14 @@ final class CustomizePage extends Page {
 			case "Item in hand" -> "viewmodel";
 			case "Enchantment glint" -> "shiny";
 			case "Quick wheel" -> "warps shortcuts";
+			case "Item history" -> "lost log";
+			case "Loan book" -> "lend borrow";
+			case "Order watch" -> "undercut undercuts";
+			case "Clean chat" -> "compact filter spam timestamps copy";
+			case "Big callouts" -> "title boss alerts";
+			case "Name style" -> "gradient nametag";
+			case "Fitting room" -> "preview wardrobe";
+			case "Chest value" -> "croesus dungeon";
 			default -> "";
 		};
 	}

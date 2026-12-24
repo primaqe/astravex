@@ -3,6 +3,7 @@ package dev.astravex;
 import dev.astravex.feature.Alerts;
 import dev.astravex.feature.Bestiary;
 import dev.astravex.feature.Buffs;
+import dev.astravex.feature.Callouts;
 import dev.astravex.feature.Collections;
 import dev.astravex.feature.Mana;
 import dev.astravex.feature.Museum;
@@ -13,9 +14,14 @@ import dev.astravex.feature.Forge;
 import dev.astravex.feature.GearLab;
 import dev.astravex.feature.GhostRuns;
 import dev.astravex.feature.Health;
+import dev.astravex.feature.ItemHistory;
 import dev.astravex.feature.ItemIndex;
+import dev.astravex.feature.Loans;
 import dev.astravex.feature.MoneyCoach;
+import dev.astravex.feature.Orders;
 import dev.astravex.feature.PetXp;
+import dev.astravex.feature.PriceJumps;
+import dev.astravex.feature.ShoppingList;
 import dev.astravex.feature.ReadyCheck;
 import dev.astravex.feature.ReadyCheck.Gear;
 import dev.astravex.feature.SlayerLog;
@@ -138,6 +144,8 @@ public final class Watcher {
 		if (client.level != level) {
 			level = client.level;
 			quietUntil = ticks + WORLD_GRACE_TICKS;
+			arriving = quietUntil;
+			context = null;
 			seenSplashes.clear();
 			seenDead.clear();
 			buffs.clear();
@@ -147,6 +155,7 @@ public final class Watcher {
 		String title = menu == null ? null : Text.plain(menu.getTitle());
 
 		watchIncome(client, menu, title, now);
+		watchLoans(title, now);
 		if (ticks % 20 == 0) {
 			activity(client, now);
 			readInventory(client.player, now);
@@ -155,6 +164,7 @@ public final class Watcher {
 			readStorage(client, menu, title, now);
 			readBestiary(menu, title);
 			readGoals(menu, title, now);
+			readOrders(menu, title, now);
 		}
 		if (ticks % 10 == 0) checkReady(client, title, now);
 		slayer.sidebar(mod.skyBlock.sidebar(), now);
@@ -183,6 +193,11 @@ public final class Watcher {
 			if (invite.find()) Island.invite(invite.group(1));
 			else if (text.contains("has expired") && text.contains("party invite") || text.matches("You have joined .+ party!")) Island.hide(Island.INVITE);
 		}
+		dev.astravex.Style style = mod.settings().style;
+		String callout = style.callouts.on ? Callouts.match(text, style.callouts.rules) : null;
+		if (callout != null) Hud.callout(callout);
+		if (style.orders.on && mod.orders().chat(text, mod.market, now)) mod.changed();
+		if (style.belongings.loans && Loans.joined(text) != null) remind(Loans.joined(text), now);
 		if (text.startsWith("[Sacks]")) readSacks(message, now);
 		if (text.equals("SLAYER QUEST STARTED!")) {
 			questStarted = now;
@@ -270,6 +285,7 @@ public final class Watcher {
 	private void killed(LivingEntity mob, long now) {
 		Crosshair.kill();
 		combo.kill(now);
+		if (mod.settings().style.belongings.story && mod.settings().style.belongings.kills && mod.stories().kill(uuid(Minecraft.getInstance().player.getMainHandItem()))) mod.changed();
 		if (!mod.settings().style.bestiary.on) return;
 		NameTag tag = nameTags.stream().filter(name -> name.at.distanceToSqr(mob.position()) < 16).min(java.util.Comparator.comparingDouble(name -> name.at.distanceToSqr(mob.position()))).orElse(null);
 		if (tag == null) return;
@@ -389,6 +405,7 @@ public final class Watcher {
 
 	void onMarket() {
 		mod.market.teach(mod.catalog);
+		watchPrices(System.currentTimeMillis());
 		for (Alerts.Alert alert : Alerts.reached(mod.shared.alerts, mod.market)) {
 			mod.changed();
 			Hud.notice("Price alert", List.of(mod.catalog.name(alert.id()) + (alert.below() ? " costs " : " sells for ") + Text.coins(alert.price(mod.market)) + " coins",
@@ -443,7 +460,150 @@ public final class Watcher {
 				mod.coach().earned(target, mod.catalog.name(id), change * mod.market.sell(id, name), now);
 			}
 		}
+		watchItems(client, menu, title, counts, names, now);
 		carried = counts;
+	}
+
+	// ---- where items come from and go to
+
+	/** Things arrive a moment after their menu has closed, so this remembers it for a while. */
+	private ItemHistory.Where context;
+	private int contextTick;
+	/** Until then the inventory is still being filled after changing servers. */
+	private int arriving;
+	/** The last known picture of each kind of item. */
+	private final Map<String, ItemStack> pictures = new HashMap<>();
+	private final Map<String, Arrival> arrivals = new HashMap<>();
+
+	private record Arrival(ItemHistory.Where where, long time) {
+	}
+
+	private ItemHistory.Where where(String title) {
+		ItemIndex.Storage storage = ItemIndex.storage(title);
+		if (storage != null) return new ItemHistory.Where(ItemHistory.Way.STORAGE, storage.label());
+		if (title.matches("(Large )?Chest")) return new ItemHistory.Where(ItemHistory.Way.STORAGE, mod.skyBlock.onOwnIsland() ? "a chest on your island" : "a chest");
+		String partner = Loans.partner(title);
+		return new ItemHistory.Where(ItemHistory.Way.MENU, partner != null ? "a trade with " + partner : title.isEmpty() ? "a menu" : title);
+	}
+
+	private void watchItems(Minecraft client, AbstractContainerScreen<?> menu, String title, Map<String, Integer> counts, Map<String, String> names, long now) {
+		if (menu != null && !(menu instanceof InventoryScreen)) {
+			context = where(title);
+			contextTick = ticks;
+		}
+		Inventory inventory = client.player.getInventory();
+		for (int i = 0; i < inventory.getContainerSize(); i++) {
+			String id = counts.equals(carried) ? null : Items.id(inventory.getItem(i));
+			if (id != null) pictures.put(id, inventory.getItem(i));
+		}
+		if (counts.equals(carried) || ticks < arriving || mod.skyBlock.area().equals("The Rift")) return;
+		dev.astravex.Style.Belongings style = mod.settings().style.belongings;
+		String partner = context == null || !context.name().startsWith("a trade with ") ? null : context.name().substring(13);
+		boolean near = context != null && ticks - contextTick <= (partner == null ? 10 : 30);
+		ItemHistory.Where where = near ? context : new ItemHistory.Where(ItemHistory.Way.WORLD, mod.skyBlock.area());
+		Set<String> ids = new HashSet<>(counts.keySet());
+		ids.addAll(carried.keySet());
+		for (String id : ids) {
+			int change = counts.getOrDefault(id, 0) - carried.getOrDefault(id, 0);
+			// The star that opens the SkyBlock menu comes and goes on its own.
+			if (change == 0 || id.equals("SKYBLOCK_MENU")) continue;
+			ItemStack picture = pictures.getOrDefault(id, ItemStack.EMPTY);
+			String name = names.getOrDefault(id, picture.isEmpty() ? mod.catalog.name(id) : Items.name(picture));
+			if (style.history) {
+				mod.history().add(id, name, picture.isEmpty() ? 0xFFFFFF : Items.color(picture), picture.isEmpty() ? null : Look.of(picture), change, where, now);
+				mod.changed();
+			}
+			if (near && partner != null && style.loans) mod.loans().moved(partner, id, name, change);
+			if (change > 0) {
+				arrivals.put(id, new Arrival(where, now));
+				// What comes out of a storage was there before.
+				if (where.way() != ItemHistory.Way.STORAGE) shopped(id, change);
+			}
+		}
+	}
+
+	private void shopped(String id, long count) {
+		if (!mod.settings().style.shopping.on || !mod.shopping().wants(id)) return;
+		ShoppingList.Need done = mod.shopping().got(id, count);
+		mod.changed();
+		if (done == null) return;
+		long left = mod.shopping().left();
+		Hud.notice("Got it: " + mod.catalog.name(id), List.of(left == 0 ? "Your shopping list is done" : left + (left == 1 ? " thing" : " things") + " left on your list"), true, mod.settings().sounds);
+	}
+
+	private static String uuid(ItemStack stack) {
+		net.minecraft.world.item.component.CustomData data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+		String uuid = data == null ? "" : data.copyTag().getStringOr("uuid", "");
+		return uuid.isEmpty() ? null : uuid;
+	}
+
+	private void readStories(Inventory inventory, long now) {
+		if (!mod.settings().style.belongings.story || ticks < arriving) return;
+		arrivals.values().removeIf(arrival -> now - arrival.time > 4000);
+		for (int i = 0; i < inventory.getContainerSize(); i++) {
+			ItemStack stack = inventory.getItem(i);
+			String uuid = uuid(stack);
+			if (uuid == null) continue;
+			Arrival arrival = arrivals.get(Items.id(stack));
+			if (mod.stories().seen(uuid, Items.name(stack), arrival == null ? null : arrival.where, mod.trades().lots(), now)) mod.changed();
+		}
+	}
+
+	private void watchLoans(String title, long now) {
+		if (!mod.settings().style.belongings.loans) return;
+		List<String> back = mod.loans().tick(Loans.partner(title), now);
+		if (!back.isEmpty()) Hud.notice("Loan book", back, true, mod.settings().sounds);
+		if (ticks % 100 != 0 || mod.loans().loans().isEmpty()) return;
+		Loans.nearby(mod.skyBlock.list()).forEach(player -> remind(player, now));
+	}
+
+	private void remind(String player, long now) {
+		if (!mod.settings().style.belongings.reminder) return;
+		List<Loans.Loan> loans = mod.loans().remind(player, now);
+		if (loans.isEmpty()) return;
+		Hud.notice(player + " is online", loans.stream().map(loan -> (loan.lent ? "Has your " : "You still have their ") + (loan.count > 1 ? loan.count + "x " : "") + loan.item).toList(), true, mod.settings().sounds);
+	}
+
+	// ---- orders and prices
+
+	private void readOrders(AbstractContainerScreen<?> menu, String title, long now) {
+		if (!mod.settings().style.orders.on || !Orders.menu(title)) return;
+		List<Orders.Order> orders = new ArrayList<>();
+		boolean loaded = false;
+		for (Slot slot : menu.getMenu().slots) {
+			ItemStack stack = slot.getItem();
+			if (slot.container instanceof Inventory || stack.isEmpty()) continue;
+			loaded = true;
+			Orders.Order order = Orders.parse(Items.name(stack), Items.lore(stack), now);
+			if (order != null) orders.add(order);
+		}
+		if (loaded && mod.orders().read(orders, mod.market)) mod.changed();
+	}
+
+	private void watchPrices(long now) {
+		dev.astravex.Style style = mod.settings().style;
+		if (!mod.hasProfile()) return;
+		if (style.orders.on) {
+			List<String> lines = new ArrayList<>();
+			for (Orders.Order order : mod.orders().outbid(mod.market)) {
+				lines.add((order.buy ? "Buy order " : "Sell offer ") + order.item + ": " + Text.coins(order.price) + ", now " + Text.coins(order.told));
+			}
+			if (!lines.isEmpty()) {
+				mod.changed();
+				if (style.orders.notice) Hud.notice(lines.size() == 1 ? "Probably outbid" : lines.size() + " orders probably outbid", lines, false, mod.settings().sounds);
+			}
+		}
+		if (style.jumps.on) {
+			List<PriceJumps.Jump> jumps = mod.jumps().update(mod.index().owned(), id -> mod.market.sell(id, null), style.jumps.percent, style.jumps.worth * 1e6, now);
+			mod.changed();
+			if (jumps.isEmpty()) return;
+			List<String> lines = new ArrayList<>();
+			for (PriceJumps.Jump jump : jumps.subList(0, Math.min(3, jumps.size()))) {
+				lines.add(String.format(java.util.Locale.ROOT, "%s %+.0f%%: ", mod.catalog.name(jump.id()), jump.change()) + Text.coins(jump.from()) + " to " + Text.coins(jump.to()) + (jump.count() > 1 ? ", you have " + Text.count(jump.count()) : ""));
+			}
+			if (jumps.size() > 3) lines.add("and " + (jumps.size() - 3) + " more");
+			Hud.notice("Price jump", lines, jumps.getFirst().to() > jumps.getFirst().from(), mod.settings().sounds);
+		}
 	}
 
 	private void gathered(String id, long count, long now) {
@@ -482,7 +642,10 @@ public final class Watcher {
 			long change = Long.parseLong(matcher.group(1).replace(",", "").replace("+", ""));
 			Catalog.Item item = mod.catalog.byName(matcher.group(2));
 			if (item == null || moved && change > 0) continue;
-			if (change > 0) gathered(item.id(), change, now);
+			if (change > 0) {
+				gathered(item.id(), change, now);
+				shopped(item.id(), change);
+			}
 			mod.coach().earned(activity, item.name(), change * mod.market.sell(item.id(), item.name()), now);
 		}
 	}
@@ -511,6 +674,7 @@ public final class Watcher {
 		}
 		// In the Rift the player has a different inventory.
 		if (mod.skyBlock.area().equals("The Rift")) return;
+		readStories(player.getInventory(), now);
 		if (mod.index().put("inventory", "Inventory", null, null, entries, now)) mod.changed();
 	}
 

@@ -10,6 +10,8 @@ import dev.astravex.feature.CraftPlanner;
 import dev.astravex.game.Catalog;
 import dev.astravex.game.Market;
 import dev.astravex.game.Tables;
+import dev.astravex.game.Upgrades;
+import dev.astravex.ui.ChestValue;
 import dev.astravex.ui.Finder;
 import dev.astravex.ui.Galaxy;
 import dev.astravex.ui.Hud;
@@ -63,12 +65,12 @@ public final class AstravexClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		try (Reader items = asset("items.json"); Reader recipes = asset("recipes.json"); Reader tables = asset("progress.json")) {
+		try (Reader items = asset("items.json"); Reader recipes = asset("recipes.json"); Reader tables = asset("progress.json"); Reader upgrades = asset("upgrades.json")) {
 			Catalog catalog = Catalog.load(items);
 			Path folder = FabricLoader.getInstance().getConfigDir().resolve("astravex");
 			Market market = new Market(catalog, folder.resolve("cache").resolve("prices.json"));
 			market.teach(catalog);
-			mod = new Astravex(catalog, market, CraftPlanner.load(recipes), Tables.load(tables), folder.resolve(Minecraft.getInstance().getUser().getProfileId().toString()));
+			mod = new Astravex(catalog, market, CraftPlanner.load(recipes), Tables.load(tables), Upgrades.load(upgrades), folder.resolve(Minecraft.getInstance().getUser().getProfileId().toString()));
 			String repository;
 			try (Reader source = asset("update.json")) {
 				repository = JsonParser.parseReader(source).getAsJsonObject().get("repository").getAsString();
@@ -116,8 +118,12 @@ public final class AstravexClient implements ClientModInitializer {
 		});
 		LevelExtractionEvents.END_EXTRACTION.register(context -> WorldMarks.draw(mod, context.camera()));
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) ScreenEvents.afterExtract(screen).register((drawn, graphics, mouseX, mouseY, delta) -> Hud.drawCopied(graphics));
 			if (screen instanceof AbstractContainerScreen<?> menu) {
-				ScreenEvents.afterExtract(screen).register((drawn, graphics, mouseX, mouseY, delta) -> Finder.mark(graphics, menu));
+				ScreenEvents.afterExtract(screen).register((drawn, graphics, mouseX, mouseY, delta) -> {
+					Finder.mark(graphics, menu);
+					ChestValue.draw(graphics, menu, mod);
+				});
 				SlotLocker.release();
 				ScreenKeyboardEvents.afterKeyRelease(screen).register((released, event) -> {
 					if (SlotLocker.key().matches(event)) SlotLocker.release();
@@ -173,14 +179,20 @@ public final class AstravexClient implements ClientModInitializer {
 	}
 
 	private int open(MainScreen.Part part, String query) {
+		// Goals stay where they were.
+		if (part != null && part != MainScreen.Part.GOALS) MainScreen.tab(part, 0);
+		return show(part, query);
+	}
+
+	private int show(MainScreen.Part part, String query) {
 		pending = new MainScreen(mod, watcher, part, query);
 		return 1;
 	}
 
 	private LiteralArgumentBuilder<FabricClientCommandSource> page(String name, MainScreen.Part part, int tab) {
 		return ClientCommands.literal(name).executes(context -> {
-			MainScreen.tab(tab);
-			return open(part, "");
+			MainScreen.tab(part, tab);
+			return show(part, "");
 		});
 	}
 
@@ -208,6 +220,7 @@ public final class AstravexClient implements ClientModInitializer {
 					return 0;
 				})))
 				.then(page("flips", MainScreen.Part.FLIPS, 0)).then(page("collections", MainScreen.Part.GOALS, 0)).then(page("skills", MainScreen.Part.GOALS, 1))
+				.then(page("history", MainScreen.Part.ITEMS, 1)).then(page("loans", MainScreen.Part.ITEMS, 2)).then(page("tidy", MainScreen.Part.ITEMS, 3)).then(page("shopping", MainScreen.Part.CRAFTING, 1)).then(page("upgrades", MainScreen.Part.CRAFTING, 2)).then(page("orders", MainScreen.Part.TRADES, 1)).then(page("sell", MainScreen.Part.TRADES, 2)).then(page("fitting", MainScreen.Part.SIZE, 1))
 				.then(page("accessories", MainScreen.Part.GOALS, 2)).then(page("museum", MainScreen.Part.GOALS, 3))
 				.then(ClientCommands.literal("update").executes(context -> open(MainScreen.Part.SETTINGS, "")))
 				.then(ClientCommands.literal("search").then(ClientCommands.argument("text", StringArgumentType.greedyString())

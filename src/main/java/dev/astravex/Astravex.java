@@ -3,10 +3,17 @@ package dev.astravex;
 import dev.astravex.feature.Accessories;
 import dev.astravex.feature.Collections;
 import dev.astravex.feature.CraftPlanner;
+import dev.astravex.feature.FinishItem;
 import dev.astravex.feature.GhostRuns;
+import dev.astravex.feature.ItemHistory;
 import dev.astravex.feature.ItemIndex;
+import dev.astravex.feature.ItemStories;
+import dev.astravex.feature.Loans;
 import dev.astravex.feature.MoneyCoach;
 import dev.astravex.feature.Museum;
+import dev.astravex.feature.Orders;
+import dev.astravex.feature.PriceJumps;
+import dev.astravex.feature.ShoppingList;
 import dev.astravex.feature.Skills;
 import dev.astravex.feature.SlotLocks;
 import dev.astravex.feature.Trades;
@@ -15,6 +22,7 @@ import dev.astravex.game.JsonFile;
 import dev.astravex.game.Market;
 import dev.astravex.game.SkyBlock;
 import dev.astravex.game.Tables;
+import dev.astravex.game.Upgrades;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,6 +40,8 @@ public final class Astravex {
 	public final CraftPlanner planner;
 	public final Tables tables;
 	public final Accessories accessories;
+	public final Upgrades upgrades;
+	public final FinishItem finisher;
 	public final SkyBlock skyBlock = new SkyBlock();
 	public final GhostRuns ghosts = new GhostRuns();
 	public final SharedData shared;
@@ -47,14 +57,22 @@ public final class Astravex {
 	private Collections collections;
 	private Skills skills;
 	private Museum museum;
+	private ItemHistory history;
+	private Loans loans;
+	private ItemStories stories;
+	private ShoppingList shopping;
+	private Orders orders;
+	private PriceJumps jumps;
 	private boolean dirty;
 
-	Astravex(Catalog catalog, Market market, Map<String, List<CraftPlanner.Recipe>> recipes, Tables tables, Path folder) throws IOException {
+	Astravex(Catalog catalog, Market market, Map<String, List<CraftPlanner.Recipe>> recipes, Tables tables, Upgrades upgrades, Path folder) throws IOException {
 		this.tables = tables;
 		this.accessories = new Accessories(tables);
 		this.catalog = catalog;
 		this.market = market;
 		this.planner = new CraftPlanner(recipes, market);
+		this.upgrades = upgrades;
+		this.finisher = new FinishItem(upgrades, market, planner, catalog);
 		this.folder = folder;
 		sharedFile = new JsonFile<>(folder.resolve("shared.json"), SharedData.class);
 		SharedData loaded = sharedFile.read(d -> d.settings != null && d.alerts != null && d.courses != null && d.labA != null && d.labB != null);
@@ -72,6 +90,12 @@ public final class Astravex {
 		collections = new Collections(tables, data.collections);
 		skills = new Skills(tables, data.skills, data.skillGoals);
 		museum = new Museum(tables, data.museum);
+		history = new ItemHistory(data.history);
+		loans = new Loans(data.loans, data.playerTrades);
+		stories = new ItemStories(data.stories);
+		shopping = new ShoppingList(data.shopping);
+		orders = new Orders(data.orders);
+		jumps = new PriceJumps(data.prices);
 	}
 
 	private JsonFile<ProfileData> file(String name) {
@@ -121,6 +145,30 @@ public final class Astravex {
 
 	public Museum museum() {
 		return museum;
+	}
+
+	public ItemHistory history() {
+		return history;
+	}
+
+	public Loans loans() {
+		return loans;
+	}
+
+	public ItemStories stories() {
+		return stories;
+	}
+
+	public ShoppingList shopping() {
+		return shopping;
+	}
+
+	public Orders orders() {
+		return orders;
+	}
+
+	public PriceJumps jumps() {
+		return jumps;
 	}
 
 	/** The locked slots of the inventory the player has right now. */

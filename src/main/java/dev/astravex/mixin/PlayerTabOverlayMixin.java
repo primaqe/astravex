@@ -1,5 +1,7 @@
 package dev.astravex.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import dev.astravex.extra.NameTags;
 import dev.astravex.ui.SideBoard;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
@@ -18,6 +20,11 @@ abstract class PlayerTabOverlayMixin {
 	private Component header;
 	@Shadow
 	private Component footer;
+
+	@ModifyReturnValue(method = "getNameForDisplay", at = @At("RETURN"))
+	private Component astravex$name(Component name) {
+		return NameTags.list(name);
+	}
 
 	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
 	private void astravex$list(GuiGraphicsExtractor graphics, int width, Scoreboard scoreboard, Objective objective, CallbackInfo info) {

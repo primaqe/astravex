@@ -27,6 +27,7 @@ public final class Market {
 	private static final URI BAZAAR = URI.create("https://api.hypixel.net/v2/skyblock/bazaar");
 	private static final URI LOWEST_BINS = URI.create("https://lb.tricked.pro/lowestbins");
 	private static final java.util.List<String> TIERS = java.util.List.of("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC");
+	private static final java.util.regex.Pattern ENCHANTMENT = java.util.regex.Pattern.compile("(.+) ([IVX]+|\\d+)");
 	private static final long REFRESH_MS = 3 * 60_000;
 	private static final long RETRY_MS = 5 * 60_000;
 
@@ -39,6 +40,16 @@ public final class Market {
 		Map<String, Price> prices = new HashMap<>();
 		/** How many the bazaar's customers bought and sold at once in the last seven days. */
 		Map<String, long[]> weeks = new HashMap<>();
+		/** Not kept in the file: old orders tell nothing. */
+		transient Map<String, Book> books = Map.of();
+	}
+
+	/** One price and how many are wanted or offered for it. */
+	public record Order(double price, long amount) {
+	}
+
+	/** @param wanted buy orders, the highest first @param offered sell offers, the lowest first */
+	public record Book(java.util.List<Order> wanted, java.util.List<Order> offered) {
 	}
 
 	private final Catalog catalog;
@@ -61,6 +72,51 @@ public final class Market {
 		this.file = null;
 		this.data = new Data();
 		this.data.prices = prices;
+	}
+
+	public Market(Catalog catalog, Map<String, Price> prices, Map<String, Book> books, Map<String, long[]> weeks, long time) {
+		this(catalog, prices);
+		data.books = books;
+		data.weeks = weeks;
+		data.time = time;
+	}
+
+	/** @return what is ordered in the bazaar, or null if unknown */
+	public Book book(String id) {
+		return id == null || data.books == null ? null : data.books.getOrDefault(id, data.books.get(id.replace('-', ':')));
+	}
+
+	/** Finds the id for a name as menus and messages write it, also for enchanted books, essence and shards. @return null if unknown */
+	public String find(String shown) {
+		String name = Text.plain(shown).replaceAll("[^\\p{ASCII}]", "").replaceAll("\\s+", " ").strip();
+		if (name.startsWith("Enchanted Book (") && name.endsWith(")")) name = name.substring(16, name.length() - 1);
+		if (name.endsWith(" Essence")) return "ESSENCE_" + key(name.substring(0, name.length() - 8));
+		if (name.endsWith(" Shard") && of("SHARD_" + key(name.substring(0, name.length() - 6))) != null) return "SHARD_" + key(name.substring(0, name.length() - 6));
+		java.util.regex.Matcher book = ENCHANTMENT.matcher(name);
+		if (book.matches()) {
+			int level = book.group(2).matches("\\d+") ? Integer.parseInt(book.group(2)) : roman(book.group(2));
+			String id = key(book.group(1)) + "_" + level;
+			for (String prefix : java.util.List.of("ENCHANTMENT_", "ENCHANTMENT_ULTIMATE_")) {
+				if (of(prefix + id) != null) return prefix + id;
+			}
+		}
+		Catalog.Item item = catalog.byName(name);
+		return item == null ? null : item.id();
+	}
+
+	private static String key(String name) {
+		return name.toUpperCase(Locale.ROOT).replace("'", "").replaceAll("[ -]+", "_");
+	}
+
+	private static int roman(String number) {
+		int sum = 0;
+		int last = 0;
+		for (char c : new StringBuilder(number).reverse().toString().toCharArray()) {
+			int value = c == 'I' ? 1 : c == 'V' ? 5 : 10;
+			sum += value < last ? -value : value;
+			last = value;
+		}
+		return sum;
 	}
 
 	public long time() {
@@ -113,6 +169,7 @@ public final class Market {
 				JsonObject bazaar = get(client, BAZAAR);
 				next.prices = read(bazaar, get(client, LOWEST_BINS));
 				next.weeks = weeks(bazaar);
+				next.books = books(bazaar);
 				data = next;
 				fresh = true;
 				file.write(next);
@@ -149,6 +206,22 @@ public final class Market {
 			weeks.put(product.getKey(), new long[]{status.get("buyMovingWeek").getAsLong(), status.get("sellMovingWeek").getAsLong()});
 		}
 		return weeks;
+	}
+
+	static Map<String, Book> books(JsonObject bazaar) {
+		Map<String, Book> books = new HashMap<>();
+		// Hypixel names both lists from the view of the one who opens the menu: "sell" holds what others want to buy.
+		for (Map.Entry<String, JsonElement> product : bazaar.getAsJsonObject("products").entrySet()) {
+			books.put(product.getKey(), new Book(orders(product.getValue().getAsJsonObject(), "sell_summary"), orders(product.getValue().getAsJsonObject(), "buy_summary")));
+		}
+		return books;
+	}
+
+	private static java.util.List<Order> orders(JsonObject product, String name) {
+		if (!product.has(name)) return java.util.List.of();
+		java.util.List<Order> orders = new java.util.ArrayList<>();
+		for (JsonElement order : product.getAsJsonArray(name)) orders.add(new Order(order.getAsJsonObject().get("pricePerUnit").getAsDouble(), order.getAsJsonObject().get("amount").getAsLong()));
+		return orders;
 	}
 
 	static Map<String, Price> read(JsonObject bazaar, JsonObject lowestBins) {

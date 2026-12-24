@@ -9,6 +9,8 @@
 		"CameraMixin",
 		"CapeLayerMixin",
 		"ChestBackgroundMixin",
+		"ChatComponentMixin",
+		"ChatScreenMixin",
 		"ClientClockManagerMixin",
 		"ContainerScreenAccessor",
 		"ContainerScreenMixin",

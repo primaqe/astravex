@@ -43,6 +43,7 @@ final class SearchPage extends Page {
 		this.mod = mod;
 		pages = parts.stream().map(part -> Found.of("Pages", part.icon, part.title, help(part.name()), "", () -> go(part, ""))).toList();
 		all.addAll(pages);
+		all.addAll(MainScreen.find(mod));
 		all.addAll(GoalsPage.find());
 		all.addAll(new CustomizePage(area, mod).find());
 		all.addAll(SettingsPage.find(mod));
@@ -95,7 +96,10 @@ final class SearchPage extends Page {
 				result.add(new Found("Your items", null, entry.name(), hit.place().label + "  ·  x" + Text.count(entry.count()), "", null, null, () -> Finder.go(mod, hit), entry.look(), entry.color()));
 			}
 			String text = search.text;
-			if (hits.size() > 5) result.add(Found.of("Your items", Icon.ITEMS, "Show all " + hits.size(), "Opens the item finder", "", () -> go(MainScreen.Part.ITEMS, text)));
+			if (hits.size() > 5) result.add(Found.of("Your items", Icon.ITEMS, "Show all " + hits.size(), "Opens the item finder", "", () -> {
+				MainScreen.tab(MainScreen.Part.ITEMS, 0);
+				go(MainScreen.Part.ITEMS, text);
+			}));
 			mod.catalog.search(search.text, 60).stream().filter(item -> mod.planner.canCraft(item.id())).limit(5).forEach((Catalog.Item item) ->
 					result.add(new Found("Crafting", null, item.name(), "What it needs and costs", "", null, null, () -> CraftPage.show(item.id()), item.look(), item.color())));
 		}

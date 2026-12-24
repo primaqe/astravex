@@ -47,7 +47,7 @@ final class Ui {
 
 	/** Text styles, each backed by font definitions in assets/astravex/font. */
 	enum Type {
-		BODY("ui"), BOLD("bold"), SMALL("small"), TITLE("title");
+		BODY("ui"), BOLD("bold"), SMALL("small"), TITLE("title"), BIG("big"), HUGE("huge");
 
 		/**
 		 * One per GUI scale. The game shrinks letters without smoothing them, so they are only clean if they are drawn in exactly the
@@ -78,7 +78,7 @@ final class Ui {
 		CHECK(MUTED), CLOSE(MUTED), LOGO(ACCENT), ALERT(BAD), CLOCK(MUTED),
 		SIZE(0xFFFF9A6B), CUSTOMIZE(0xFF8BE36F), CALENDAR(0xFFFACC4B), PARTY(0xFF5AA9FF), SLAYER(0xFFFF7A7A),
 		DOWNLOAD(0xFF5EEAD4), PET(0xFFFFC46B), BESTIARY(0xFFE58BFF), LOCK(MUTED), LINK(0xFF33EEDD),
-		FLIPS(0xFF7CE38B), GOALS(0xFFFF8FA3), SKILL(0xFF8FB8FF);
+		FLIPS(0xFF7CE38B), GOALS(0xFFFF8FA3), SKILL(0xFF8FB8FF), CART(0xFFFFC46B);
 
 		final int color;
 

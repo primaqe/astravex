@@ -6,13 +6,21 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 |---|---|---|
 | Items | Searches every storage you have opened, opens it on a click and lights up the slot. Leads you to chests on your island | `/avx find <item>` |
 | Crafting | Breaks an item down into everything it needs, uses what you own and picks the cheaper of buying and crafting | `/avx crafting` |
+| Shopping list | Keeps what you still need on the screen and ticks it off as you get it. A recipe's whole list goes on it with one click | `/avx shopping` |
+| Finish item | Lists the enchants, stars, books and gems an item is still missing, the cheapest first | `/avx upgrades` |
+| History | What came into your inventory and what left it, when, and from or to where | `/avx history` |
+| Loan book | What you lent and borrowed. Notes it from your last trades and reminds you when the other player is online | `/avx loans` |
+| Tidy up | Finds split stacks and says how many slots you would free | `/avx tidy` |
 | Money | Measures your own coins per hour for each activity, costs included, and ranks them | `/avx money` |
 | Trades | Follows what you bought and sold, and tells you when an item reaches your price | `/avx trades` |
+| Order watch | Tells you when a bazaar order was probably outbid, without opening the bazaar | `/avx orders` |
+| Sell planner | Compares selling at once, a sell offer and the NPC for everything you own, with the time it should take | `/avx sell` |
 | Craft flips | Lists what sells for more than its parts cost, after tax and only with parts you can really get | `/avx flips` |
 | Goals | Time to the next collection tier and to the skill level you choose, the cheapest missing magical power, and the museum donations with the most XP for your coins | `/avx collections`, `/avx skills`, `/avx accessories`, `/avx museum` |
 | Ready check | Compares your gear, pet, God Potion, arrows and free slots with your saved setup when a fight begins | `/avx ready` |
 | Ghost runs | Times a route from start to finish and shows a ghost of your best run | `/avx ghosts`, `/avx finish` |
 | Player size | Makes your own player model wider, taller or deeper (0.1x to 5x). Only you see it; hitbox and reach stay normal | `/avx size` |
+| Fitting room | Tries any armor, dye or helmet skin on a turning model, with the price of it all | `/avx fitting` |
 | Gear lab | Compares two setups by the damage you really dealt, and says when the difference may be luck | `/avx lab` |
 | Bestiary | Lists the tiers you are closest to and counts your kills on from there | `/avx bestiary` |
 | Customize | Looks, interface, fight and world features, each with its own switch (see below) | `/avx customize` |
@@ -25,13 +33,13 @@ A client-side Fabric mod for Hypixel SkyBlock (Minecraft 26.2). It only shows in
 
 | Tab | Features |
 |---|---|
-| Looks | Items: item in hand (place, turn and size, also per item), item looks (name, dye, texture), enchantment glint, swing style, item inspect (hold H). You: capes and wings (still, moving or your own GIF), hats and halos, trails and auras, emotes (hold B), giant camera. Pets: pet style, shoulder buddy. Plus the outfit saver |
-| Interface | Theme, menu themes for chests, better tooltips, slot lock and binding, quick wheel (hold V), scoreboard and player list, event island |
-| Progress | Collection tracker, skill goals, bestiary tracker, pet XP card, accessory helper, museum helper, craft flips |
+| Looks | Items: item in hand (place, turn and size, also per item), item looks (name, dye, texture), enchantment glint, swing style, item inspect (hold H). You: capes and wings (still, moving or your own GIF), hats and halos, trails and auras, emotes (hold B), giant camera, name style (colors, icon and glow for your own name). Pets: pet style, shoulder buddy. Plus match my armor (cape, wings, hat, trail, glint and menus take the colors of your armor) and the outfit saver |
+| Interface | Theme, menu themes for chests, better tooltips, slot lock and binding, quick wheel (hold V), scoreboard and player list, event island, big callouts for the messages you choose, clean chat (stacks repeats, shows the time, copies on click, hides spam) |
+| Progress | Collection tracker, skill goals, bestiary tracker, pet XP card, accessory helper, museum helper, craft flips. Your items: history, loan book, item story (since when you have it, what you paid, kills), finish item, shopping list, tidy-up. Money: order watch, sell planner, price jump alert, chest value for dungeon and Kuudra rewards |
 | Fights | Buff timers, mana forecast, Damage numbers and record hit, cooldown ring, slayer card, hit feedback, health warning, combo meter |
 | World | Sky, time of day, fog and block outline, performance mode |
 
-Off at first: trails, hit feedback, capes and wings, hats, glint, shoulder buddy, menu themes, the sky and performance mode.
+Off at first: name style, match my armor, trails, hit feedback, capes and wings, hats, glint, shoulder buddy, menu themes, the sky and performance mode.
 
 ![Capes, wings and emotes](docs/looks.png)
 
@@ -59,6 +67,9 @@ Put the jar from the [latest release](https://github.com/primaqe/astravex/releas
 - A storage is known once you have opened it, and counts are as old as your last look.
 - Money counts purse changes, items picked up and sacks. The sack message has to be switched on in SkyBlock's settings. Buying, selling and moving items in menus doesn't count as income; dungeon and Kuudra reward chests do.
 - Collections, the accessory bag and the museum are known once you have opened their pages. Skills come from the player list, the text above the hotbar and the skill menu.
+- Bazaar orders are known once you have opened "Manage Orders", new ones from the chat. Prices are a few minutes old, so "outbid" means probably.
+- An item's story begins when this mod first sees it. Kills count for the item in your hand.
+- Match my armor puts your old colors back when you switch it off.
 - Auctions have no sales numbers, so check how often something sells before you craft it for a flip.
 - The bestiary knows an area once you have opened it there. Kills are counted for mobs you hit, or for close ones that die while no other player is near.
 - The pet XP card reads the pet from Hypixel's player list, so its Pet widget has to be on.

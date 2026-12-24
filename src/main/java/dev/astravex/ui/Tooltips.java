@@ -24,6 +24,7 @@ import java.util.Map;
 public final class Tooltips {
 	private static final int LABEL = 0x9C9CA8;
 	private static final int COINS = 0xE0BE6C;
+	private static final int STORY = 0xD6D6DE;
 
 	private static CustomData known;
 	private static int knownCount;
@@ -42,7 +43,7 @@ public final class Tooltips {
 		if (!mod.skyBlock.on() || lines.isEmpty()) return;
 		lines.set(0, Skins.name(stack, lines.getFirst()));
 		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-		if (!Extras.style().tooltips.on || data == null) return;
+		if (!Extras.style().tooltips.on && !Extras.style().belongings.story || data == null) return;
 		long now = System.currentTimeMillis();
 		if (data != known || stack.getCount() != knownCount) offset = 0;
 		if (data != known || stack.getCount() != knownCount || now - knownTime > 1000) {
@@ -59,7 +60,7 @@ public final class Tooltips {
 		String id = Items.id(stack);
 		List<Component> lines = new ArrayList<>();
 		if (id == null) return lines;
-		if (style.price) {
+		if (style.on && style.price) {
 			Market.Price price = mod.market.of(id);
 			int count = stack.getCount();
 			if (price != null && price.bazaar()) {
@@ -69,11 +70,11 @@ public final class Tooltips {
 				lines.add(line("Lowest BIN", price.buy(), count));
 			}
 		}
-		if (style.craft && mod.planner.canCraft(id)) {
+		if (style.on && style.craft && mod.planner.canCraft(id)) {
 			double cost = mod.planner.plan(id, 1, Map.of(), Map.of()).cost();
 			if (cost > 0 && Double.isFinite(cost)) lines.add(line("Craft cost", cost, 1));
 		}
-		if (style.upgrades) {
+		if (style.on && style.upgrades) {
 			record Part(String name, double worth) {
 			}
 			List<Part> parts = new ArrayList<>();
@@ -89,6 +90,11 @@ public final class Tooltips {
 				parts.sort(Comparator.comparingDouble(Part::worth).reversed());
 				for (Part part : parts.subList(0, Math.min(3, parts.size()))) lines.add(line("  " + part.name, part.worth, 1));
 				if (parts.size() > 3) lines.add(Component.literal("  and " + (parts.size() - 3) + " more").withColor(LABEL));
+			}
+		}
+		if (Extras.style().belongings.story) {
+			for (String[] line : mod.stories().lines(data.copyTag(), Extras.style().belongings.kills, java.time.ZoneId.systemDefault())) {
+				lines.add(Component.literal(line[0] + ": ").withColor(LABEL).append(Component.literal(line[1]).withColor(STORY)));
 			}
 		}
 		if (!lines.isEmpty()) lines.addFirst(Component.empty());

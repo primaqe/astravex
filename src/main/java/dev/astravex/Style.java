@@ -309,6 +309,100 @@ public final class Style {
 		public boolean museum = true;
 	}
 
+	/** What happens to the player's items. */
+	public static final class Belongings {
+		public boolean history = true;
+		public boolean loans = true;
+		public boolean reminder = true;
+		public boolean story = true;
+		public boolean kills = true;
+		public boolean finish = true;
+		public boolean tidy = true;
+	}
+
+	public static final class Shopping {
+		public boolean on = true;
+		public boolean card = true;
+		public float lines = 5;
+	}
+
+	public static final class Orders {
+		public boolean on = true;
+		public boolean notice = true;
+	}
+
+	/** Loud changes of what the player owns. */
+	public static final class Jumps {
+		public boolean on = true;
+		public float percent = 25;
+		/** In millions. */
+		public float worth = 1;
+	}
+
+	public static final class Chests {
+		public boolean on = true;
+		public boolean best = true;
+	}
+
+	public static final class Callouts {
+		public boolean on = true;
+		public int size = 1;
+		public float seconds = 2.5f;
+		public int color = 0xFFFFFF;
+		public float height = 0.38f;
+		public boolean sound = true;
+		/** "part of the message = what to show". */
+		public List<String> rules = new ArrayList<>(List.of("[BOSS] The Watcher: That will be enough = &eAll blood mobs are out", "[BOSS] The Watcher: You have proven = &aBlood room done",
+				"[BOSS] Storm: Pathetic Maxor = &bStorm", "[BOSS] Storm: ENERGY HEED MY CALL = &eLightning!", "[BOSS] Storm: THUNDER LET ME BE = &eLightning!",
+				"[BOSS] Goldor: Who dares trespass = &6Terminals", "[BOSS] Necron: You went further = &cNecron", "Bonzo's Mask saved your life = &cBonzo's Mask used",
+				"Your Spirit Mask saved your life = &cSpirit Mask used", "Phoenix Pet saved you = &cPhoenix used", "", ""));
+	}
+
+	public static final class NameTag {
+		public boolean on;
+		/** One color, two colors or a rainbow. */
+		public int kind = 1;
+		public int first = 0x7FEBDC;
+		public int second = 0xB06CFF;
+		public boolean moving = true;
+		public boolean bold;
+		public boolean glow = true;
+		public int icon;
+		public boolean chat = true;
+		public boolean list = true;
+		public boolean head = true;
+	}
+
+	/** Colors other features by the armor. */
+	public static final class Match {
+		public boolean on;
+		public boolean cape = true;
+		public boolean wings = true;
+		public boolean hat = true;
+		public boolean trail = true;
+		public boolean glint = true;
+		public boolean menu = true;
+		public boolean theme = true;
+		/** The looks before, to go back to; null if nothing is matched now. */
+		public String before;
+	}
+
+	public static final class Chat {
+		public boolean on = true;
+		public boolean stack = true;
+		public float within = 60;
+		public boolean time;
+		public boolean copy = true;
+		public boolean lobby;
+		public boolean travel;
+		public boolean bazaar;
+		public boolean abilities;
+		public boolean combo;
+		public boolean ads;
+		/** Words that hide a message, separated by commas. */
+		public String words = "";
+	}
+
 	public Theme theme = new Theme();
 	public Hand hand = new Hand();
 	public Swing swing = new Swing();
@@ -342,4 +436,16 @@ public final class Style {
 	public Buffs buffs = new Buffs();
 	public Mana mana = new Mana();
 	public Goals goals = new Goals();
+	public Belongings belongings = new Belongings();
+	public Shopping shopping = new Shopping();
+	public Orders orders = new Orders();
+	/** Compares the ways to sell something. */
+	public boolean seller = true;
+	public Jumps jumps = new Jumps();
+	public Chests chests = new Chests();
+	public Callouts callouts = new Callouts();
+	public boolean fitting = true;
+	public NameTag nameTag = new NameTag();
+	public Match match = new Match();
+	public Chat chat = new Chat();
 }

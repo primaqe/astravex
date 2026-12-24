@@ -17,7 +17,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Util;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /** The mod's menu: parts on the left, the chosen one on the right. */
@@ -30,7 +33,7 @@ public final class MainScreen extends Screen {
 		MONEY("Economy", "Money", Icon.MONEY), TRADES("Economy", "Trades", Icon.TRADES), FLIPS("Economy", "Craft flips", Icon.FLIPS),
 		GOALS("Progress", "Goals", Icon.GOALS), BESTIARY("Progress", "Bestiary", Icon.BESTIARY),
 		READY("Fights and runs", "Ready check", Icon.READY), LAB("Fights and runs", "Gear lab", Icon.LAB), GHOSTS("Fights and runs", "Ghost runs", Icon.GHOST),
-		SIZE("Looks", "Player size", Icon.SIZE), CUSTOMIZE("Looks", "Customize", Icon.CUSTOMIZE),
+		SIZE("Looks", "Your player", Icon.SIZE), CUSTOMIZE("Looks", "Customize", Icon.CUSTOMIZE),
 		SETTINGS("", "Settings", Icon.SETTINGS),
 		/** These two have no place in the list. */
 		HELP("", "Commands", Icon.SEARCH), SEARCH("", "Search", Icon.SEARCH);
@@ -48,9 +51,62 @@ public final class MainScreen extends Screen {
 
 	private static Part last = Part.ITEMS;
 
-	/** Chooses the tab the goals will open with. */
-	public static void tab(int tab) {
-		GoalsPage.tab = tab;
+	/** One of several pages of a part. */
+	private record Tab(Part part, String title, String command, Predicate<Style> on) {
+	}
+
+	private static final List<Tab> TABS = List.of(
+			new Tab(Part.ITEMS, "Find", "items", style -> true), new Tab(Part.ITEMS, "History", "history", style -> style.belongings.history),
+			new Tab(Part.ITEMS, "Loans", "loans", style -> style.belongings.loans), new Tab(Part.ITEMS, "Tidy up", "tidy", style -> style.belongings.tidy),
+			new Tab(Part.CRAFTING, "Recipes", "crafting", style -> true), new Tab(Part.CRAFTING, "Shopping list", "shopping", style -> style.shopping.on),
+			new Tab(Part.CRAFTING, "Finish item", "upgrades", style -> style.belongings.finish),
+			new Tab(Part.TRADES, "Trades", "trades", style -> true), new Tab(Part.TRADES, "Orders", "orders", style -> style.orders.on), new Tab(Part.TRADES, "Sell planner", "sell", style -> style.seller),
+			new Tab(Part.SIZE, "Size", "size", style -> true), new Tab(Part.SIZE, "Fitting room", "fitting", style -> style.fitting));
+	private static final Map<Part, Integer> CHOSEN = new EnumMap<>(Part.class);
+
+	private static List<Tab> tabs(Part part) {
+		return TABS.stream().filter(tab -> tab.part == part).toList();
+	}
+
+	/** Chooses the page a part will open with. */
+	public static void tab(Part part, int tab) {
+		if (part == Part.GOALS) GoalsPage.tab = tab;
+		else CHOSEN.put(part, tab);
+	}
+
+	/** Those that are switched on, or none if there is nothing to choose. */
+	private List<Tab> shownTabs() {
+		List<Tab> shown = tabs(last).stream().filter(tab -> tab.on.test(mod.settings().style)).toList();
+		return shown.size() > 1 && !live() ? shown : List.of();
+	}
+
+	private int chosenTab(Part part) {
+		int tab = CHOSEN.getOrDefault(part, 0);
+		List<Tab> all = tabs(part);
+		return tab < all.size() && all.get(tab).on.test(mod.settings().style) ? tab : 0;
+	}
+
+	private Area tabArea() {
+		return new Area(main.x() + 10, main.y() + 9, main.width() - 20, 18);
+	}
+
+	/** For the search. */
+	static List<SearchPage.Found> find(Astravex mod) {
+		return TABS.stream().filter(tab -> tabs(tab.part).indexOf(tab) > 0 && tab.on.test(mod.settings().style)).map(tab -> SearchPage.Found.of("Pages", tab.part.icon, tab.title, SearchPage.help(tab.command), "", () -> {
+			tab(tab.part, tabs(tab.part).indexOf(tab));
+			SearchPage.go(tab.part, "");
+		})).toList();
+	}
+
+	/** Whether the player sees the world and not a menu. */
+	public static boolean showsWorld() {
+		Screen screen = Minecraft.getInstance().gui.screen();
+		return screen == null || screen instanceof net.minecraft.client.gui.screens.ChatScreen || screen instanceof MainScreen main && main.live();
+	}
+
+	/** The theme with a color of the player's choice. */
+	public static int ownTheme() {
+		return Ui.THEMES.size() - 1;
 	}
 
 	/** Parts can be switched off like everything else. */
@@ -131,18 +187,33 @@ public final class MainScreen extends Screen {
 	void open(Part part) {
 		if (!hidden(part) && !parts().contains(part)) part = Part.CUSTOMIZE;
 		last = part;
+		Area main = shownTabs().isEmpty() ? this.main : new Area(this.main.x(), this.main.y() + 24, this.main.width(), this.main.height() - 24);
+		int tab = chosenTab(part);
 		page = switch (part) {
-			case ITEMS -> new ItemsPage(main, mod, query);
-			case CRAFTING -> new CraftPage(main, mod);
+			case ITEMS -> switch (tab) {
+				case 1 -> new HistoryPage(main, mod);
+				case 2 -> new LoansPage(main, mod);
+				case 3 -> new TidyPage(main, mod);
+				default -> new ItemsPage(main, mod, query);
+			};
+			case CRAFTING -> switch (tab) {
+				case 1 -> new ShoppingPage(main, mod);
+				case 2 -> new FinishPage(main, mod);
+				default -> new CraftPage(main, mod);
+			};
 			case MONEY -> new MoneyPage(main, mod);
-			case TRADES -> new TradesPage(main, mod);
+			case TRADES -> switch (tab) {
+				case 1 -> new OrdersPage(main, mod);
+				case 2 -> new SellPage(main, mod);
+				default -> new TradesPage(main, mod);
+			};
 			case FLIPS -> new FlipsPage(main, mod);
 			case GOALS -> new GoalsPage(main, mod);
 			case READY -> new ReadyPage(main, mod, watcher);
 			case GHOSTS -> new GhostPage(main, mod);
 			case LAB -> new LabPage(main, mod, watcher);
 			case BESTIARY -> new BestiaryPage(main, mod);
-			case SIZE -> new SizePage(main, mod);
+			case SIZE -> tab == 1 ? new FittingPage(main, mod) : new SizePage(main, mod);
 			case HELP -> new HelpPage(main);
 			case SEARCH -> new SearchPage(main, mod, query, parts());
 			case CUSTOMIZE -> new CustomizePage(main, mod);
@@ -216,6 +287,8 @@ public final class MainScreen extends Screen {
 		lastFrame = now;
 		if (!live()) drawNav(graphics, mouseX, mouseY, seconds);
 		Ui.panel(graphics, main.x(), main.y(), main.width(), main.height());
+		List<Tab> tabs = shownTabs();
+		if (!tabs.isEmpty()) Page.tabs(graphics, tabArea(), tabs.stream().map(Tab::title).toList(), tabs.indexOf(tabs(last).get(chosenTab(last))), mouseX, mouseY);
 		page.draw(graphics, mouseX, mouseY);
 		if (!page.tooltip.isEmpty()) Ui.tooltip(graphics, page.tooltip, mouseX, mouseY, last.icon.color);
 	}
@@ -281,6 +354,14 @@ public final class MainScreen extends Screen {
 		}
 		if (!live() && searchBox().contains(event.x(), event.y())) {
 			go(Part.SEARCH, "");
+			click();
+			return true;
+		}
+		List<Tab> tabs = shownTabs();
+		int tab = tabs.isEmpty() ? -1 : Page.tabAt(tabArea(), tabs.size(), event.x(), event.y());
+		if (tab >= 0) {
+			tab(last, tabs(last).indexOf(tabs.get(tab)));
+			go(last, "");
 			click();
 			return true;
 		}

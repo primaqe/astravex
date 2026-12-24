@@ -144,15 +144,6 @@ final class TradesPage extends Page {
 		return true;
 	}
 
-	private static Area remove(Area row) {
-		return new Area(row.right() - 20, row.y() + 6, 14, 14);
-	}
-
-	private static void cross(GuiGraphicsExtractor graphics, Area row, int mouseX, int mouseY) {
-		Area button = remove(row);
-		Ui.icon(graphics, Icon.CLOSE, button.x() + 3, button.y() + 3, 8, button.contains(mouseX, mouseY) ? Ui.BAD : Ui.FAINT);
-	}
-
 	@Override
 	void drawRow(GuiGraphicsExtractor graphics, int index, Area row, boolean hovered, int mouseX, int mouseY) {
 		Ui.surface(graphics, row.x(), row.y(), row.width(), row.height(), hovered);

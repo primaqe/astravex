@@ -107,7 +107,7 @@ final class GhostPage extends Page {
 		return new Area(row.right() - 100, row.y() + 6, 70, 16);
 	}
 
-	private static Area remove(Area row) {
+	private static Area erase(Area row) {
 		return new Area(row.right() - 22, row.y() + 7, 14, 14);
 	}
 
@@ -121,13 +121,13 @@ final class GhostPage extends Page {
 		words(graphics, row, row.x() + 27, row.right() - 104, course.name, text);
 		if (course.finish == null) button(graphics, finishButton(row), "Finish here", true, mouseX, mouseY);
 		else if (course.bestTime() >= 0) Ui.right(graphics, Type.BOLD, Text.clock(course.bestTime()), row.right() - 30, row.y() + 10, Ui.ACCENT_TEXT);
-		Ui.icon(graphics, Icon.CLOSE, remove(row).x() + 3, remove(row).y() + 3, 8, course == sure || remove(row).contains(mouseX, mouseY) ? Ui.BAD : Ui.FAINT);
+		Ui.icon(graphics, Icon.CLOSE, erase(row).x() + 3, erase(row).y() + 3, 8, course == sure || erase(row).contains(mouseX, mouseY) ? Ui.BAD : Ui.FAINT);
 	}
 
 	@Override
 	boolean clickRow(int index, Area row, double x, double y) {
 		GhostRuns.Course course = mod.shared.courses.get(index);
-		if (remove(row).contains(x, y)) {
+		if (erase(row).contains(x, y)) {
 			if (course == sure) {
 				mod.shared.courses.remove(course);
 				mod.changed();

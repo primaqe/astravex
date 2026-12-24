@@ -128,7 +128,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			shot(context, "trades");
 			// An alert, typed in completely
-			click(context, 1180, 46);
+			click(context, 1180, 94);
 			context.getInput().typeChars("booster cookie");
 			context.waitTicks(3);
 			shot(context, "alert-suggestions");
@@ -194,10 +194,10 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.waitForScreen(MainScreen.class);
 			context.waitTicks(5);
 			shot(context, "size");
-			context.getInput().setCursorPos(500, 215);
+			context.getInput().setCursorPos(500, 263);
 			context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			context.waitTicks(1);
-			context.getInput().setCursorPos(1270, 215);
+			context.getInput().setCursorPos(1270, 263);
 			context.waitTicks(2);
 			context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			context.waitTicks(2);
@@ -211,7 +211,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			command(context, "/avx size");
 			context.waitForScreen(MainScreen.class);
-			click(context, 780, 424);
+			click(context, 780, 472);
 			context.waitTicks(2);
 			shot(context, "size-preset");
 			context.setScreen(() -> null);
@@ -232,7 +232,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 			context.waitTicks(3);
 			shot(context, "crafting-plan");
-			click(context, 1165, 46);
+			click(context, 1165, 94);
 			context.waitTicks(3);
 			shot(context, "shopping");
 			context.setScreen(() -> null);
@@ -298,12 +298,12 @@ public class AstravexGameTest implements FabricClientGameTest {
 		run(game, "scoreboard players display name " + quoted(line) + " sb \"" + line + "\"");
 	}
 
-	private static void chest(TestSingleplayerContext game, String name, String items) {
+	static void chest(TestSingleplayerContext game, String name, String items) {
 		run(game, "setblock 0 -60 3 air");
 		run(game, "setblock 0 -60 3 chest{" + (name == null ? "" : "CustomName:\"" + name + "\",") + "Items:[" + items + "]}");
 	}
 
-	private static void openChest(ClientGameTestContext context) {
+	static void openChest(ClientGameTestContext context) {
 		context.waitTicks(4);
 		context.getInput().lookAt(new BlockPos(0, -60, 3));
 		context.waitTicks(3);
@@ -340,7 +340,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 		return profile().getAsJsonObject("places");
 	}
 
-	private static JsonObject profile() {
+	static JsonObject profile() {
 		return read("Apple.json");
 	}
 
@@ -348,7 +348,7 @@ public class AstravexGameTest implements FabricClientGameTest {
 		return read("shared.json");
 	}
 
-	private static JsonObject read(String name) {
+	static JsonObject read(String name) {
 		// Closing the menu saves; before that the file may be older.
 		try (Stream<Path> files = Files.walk(FabricLoader.getInstance().getConfigDir().resolve("astravex"))) {
 			Path file = files.filter(path -> path.getFileName().toString().equals(name)).findFirst().orElseThrow();

@@ -1,8 +1,10 @@
 package dev.astravex.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.astravex.PlayerSize;
 import dev.astravex.extra.Capes;
+import dev.astravex.extra.Extras;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.Avatar;
@@ -17,6 +19,12 @@ abstract class AvatarRendererMixin {
 	@Inject(method = "scale(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V", at = @At("TAIL"))
 	private void astravex$size(AvatarRenderState state, PoseStack pose, CallbackInfo info) {
 		if (PlayerSize.isSelf(state.id)) pose.scale(PlayerSize.x(), PlayerSize.y(), PlayerSize.z());
+	}
+
+	/** The game never shows the own name. */
+	@ModifyReturnValue(method = "shouldShowName(Lnet/minecraft/world/entity/Avatar;D)Z", at = @At("RETURN"))
+	private boolean astravex$ownName(boolean shown, Avatar player, double distance) {
+		return shown || PlayerSize.isSelf(player.getId()) && Extras.ownName();
 	}
 
 	/** Name, flames and the middle of the inventory picture follow the new size. */

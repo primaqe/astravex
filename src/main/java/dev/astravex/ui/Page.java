@@ -1,7 +1,10 @@
 package dev.astravex.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.astravex.Astravex;
+import dev.astravex.game.Catalog;
 import dev.astravex.game.Look;
+import dev.astravex.game.Market;
 import dev.astravex.ui.Ui.Type;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -315,6 +318,35 @@ abstract class Page {
 	static void item(GuiGraphicsExtractor graphics, Look look, int color, int x, int y) {
 		Ui.round(graphics, x, y, 20, 20, 4, Ui.alpha(color, 0x2C));
 		if (look != null) graphics.fakeItem(look.stack(), x + 2, y + 2);
+	}
+
+	/** An item that may be unknown. */
+	static void picture(GuiGraphicsExtractor graphics, Astravex mod, String id, int x, int y) {
+		Catalog.Item item = mod.catalog.byId(id);
+		item(graphics, item == null ? null : item.look(), item == null ? Ui.MUTED : item.color(), x, y);
+	}
+
+	/** Where to get something. */
+	static String source(Astravex mod, String id) {
+		Market.Price price = mod.market.of(id);
+		return mod.planner.fromShop(id) ? "Sold by an NPC" : price == null ? "Not for sale" : price.bazaar() ? "Bazaar" : "Auction house";
+	}
+
+	/** Searches for it in the bazaar or auction house. @return false if nobody sells it there */
+	static boolean market(Astravex mod, String id) {
+		Market.Price price = mod.market.of(id);
+		if (price == null) return false;
+		MainScreen.run((price.bazaar() ? "bz " : "ahs ") + mod.catalog.name(id));
+		return true;
+	}
+
+	static Area remove(Area row) {
+		return new Area(row.right() - 20, row.y() + 6, 14, 14);
+	}
+
+	static void cross(GuiGraphicsExtractor graphics, Area row, int mouseX, int mouseY) {
+		Area button = remove(row);
+		Ui.icon(graphics, Ui.Icon.CLOSE, button.x() + 3, button.y() + 3, 8, button.contains(mouseX, mouseY) ? Ui.BAD : Ui.FAINT);
 	}
 
 	private static Area keyButton(Area row) {

@@ -78,6 +78,7 @@ public final class Extras {
 		if (client.level == null || client.player == null) return;
 		if (ticks % 5 == 0) findPet(client);
 		if (ticks % 20 == 0) watchSpeed(client.getFps());
+		if (ticks % 10 == 0 && mod != null && ArmorMatch.tick(client.player, style, dev.astravex.ui.MainScreen.ownTheme())) mod.changed();
 		Emotes.tick(client, client.player);
 		if (style.trail.on && !client.isPaused()) trail(client.level, client.player);
 	}
@@ -265,9 +266,15 @@ public final class Extras {
 		return style.pet.on && style.pet.glow && entity.getId() == petBody ? 0xFF000000 | petColor : 0;
 	}
 
+	/** Pictures of the player in menus go without it. */
+	public static boolean ownName() {
+		return NameTags.aboveHead() && !Minecraft.getInstance().options.getCameraType().isFirstPerson() && dev.astravex.ui.MainScreen.showsWorld();
+	}
+
 	// ---- damage numbers
 
 	public static Component nameTag(Entity entity, Component name) {
+		if (name != null && NameTags.aboveHead() && PlayerSize.isSelf(entity.getId())) return NameTags.head(name);
 		if (!style.damage.on || name == null || !(entity instanceof ArmorStand) || mod == null || !mod.skyBlock.on()) return name;
 		GearLab.Hit hit = GearLab.parse(Text.plain(name), 0);
 		if (hit == null) return name;

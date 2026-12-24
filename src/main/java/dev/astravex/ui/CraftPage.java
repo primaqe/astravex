@@ -53,6 +53,7 @@ final class CraftPage extends Page {
 
 	static void show(String id) {
 		wanted = id;
+		MainScreen.tab(MainScreen.Part.CRAFTING, 0);
 		if (net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof MainScreen screen) screen.open(MainScreen.Part.CRAFTING);
 	}
 
@@ -95,6 +96,11 @@ final class CraftPage extends Page {
 		return new Area(area.right() - 150, area.y() - 2, 150, 17);
 	}
 
+	/** The shopping list can go on the screen, where it ticks itself off. */
+	private boolean pinnable() {
+		return list && !shopping.isEmpty() && mod.settings().style.shopping.on;
+	}
+
 	private Area ownedButton() {
 		return new Area(area.right() - 206, area.y() - 2, 52, 17);
 	}
@@ -131,7 +137,8 @@ final class CraftPage extends Page {
 	void drawHeading(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		if (plan == null) return;
 		tabs(graphics, tabs(), List.of("Steps", "Shopping list"), list ? 1 : 0, mouseX, mouseY);
-		button(graphics, ownedButton(), useOwned ? "My items" : "Buy all", useOwned, mouseX, mouseY);
+		if (pinnable()) button(graphics, ownedButton(), "Pin list", true, mouseX, mouseY);
+		else button(graphics, ownedButton(), useOwned ? "My items" : "Buy all", useOwned, mouseX, mouseY);
 	}
 
 	@Override
@@ -144,6 +151,13 @@ final class CraftPage extends Page {
 			return true;
 		}
 		if (!ownedButton().contains(x, y)) return false;
+		if (pinnable()) {
+			mod.shopping().addAll(plan.shopping());
+			mod.changed();
+			MainScreen.tab(MainScreen.Part.CRAFTING, 1);
+			SearchPage.go(MainScreen.Part.CRAFTING, "");
+			return true;
+		}
 		useOwned = !useOwned;
 		replan();
 		return true;
@@ -166,7 +180,7 @@ final class CraftPage extends Page {
 			Market.Price price = mod.market.of(id);
 			double each = mod.planner.price(id);
 			Ui.surface(graphics, row.x(), row.y(), row.width(), row.height(), hovered);
-			picture(graphics, id, row.x() + 4, row.y() + 3);
+			picture(graphics, mod, id, row.x() + 4, row.y() + 3);
 			words(graphics, row, row.x() + 31, row.right() - 70, Text.count(count) + "x " + mod.catalog.name(id),
 					mod.planner.fromShop(id) ? "Sold by an NPC" : price == null ? "Not for sale" : price.bazaar() ? "Bazaar  ·  click to open" : "Auction house  ·  click to open");
 			if (!Double.isNaN(each)) Ui.right(graphics, Type.BOLD, Text.coins(each * count), row.right() - 9, row.y() + 9, Ui.GOLD);
@@ -180,7 +194,7 @@ final class CraftPage extends Page {
 		}
 		int x = row.x() + indent;
 		Ui.surface(graphics, x, row.y(), row.right() - x, row.height(), hovered);
-		picture(graphics, step.id(), x + 4, row.y() + 3);
+		picture(graphics, mod, step.id(), x + 4, row.y() + 3);
 		String way = switch (step.way()) {
 			case OWNED -> "You have it";
 			case BUY -> "Buy";
@@ -200,11 +214,6 @@ final class CraftPage extends Page {
 		return step.way() == Way.BUY || step.way() == Way.SHOP || step.way() == Way.UNKNOWN;
 	}
 
-	private void picture(GuiGraphicsExtractor graphics, String id, int x, int y) {
-		Catalog.Item item = mod.catalog.byId(id);
-		item(graphics, item == null ? null : item.look(), item == null ? Ui.MUTED : item.color(), x, y);
-	}
-
 	@Override
 	boolean clickRow(int index, Area row, double x, double y) {
 		if (plan == null) {
@@ -213,10 +222,7 @@ final class CraftPage extends Page {
 		}
 		if (list) {
 			String id = shopping.get(index).getKey();
-			Market.Price price = mod.market.of(id);
-			if (price == null || mod.planner.fromShop(id)) return false;
-			MainScreen.run((price.bazaar() ? "bz " : "ahs ") + mod.catalog.name(id));
-			return true;
+			return !mod.planner.fromShop(id) && market(mod, id);
 		}
 		Step step = tree.get(index).step;
 		if (index == 0 || !step.canCraft() || step.way() == Way.OWNED) return false;
