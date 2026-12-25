@@ -192,7 +192,8 @@ public final class Market {
 	}
 
 	private static JsonObject get(HttpClient client, URI uri) throws IOException, InterruptedException {
-		HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(40)).header("User-Agent", "Astravex-Mod").build();
+		// No name in it: one of the two belongs to those who run the server.
+		HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(40)).build();
 		HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
 		try (InputStreamReader reader = new InputStreamReader(response.body(), StandardCharsets.UTF_8)) {
 			if (response.statusCode() != 200) throw new IOException(uri.getHost() + " answered " + response.statusCode());

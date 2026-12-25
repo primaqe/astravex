@@ -28,6 +28,16 @@ public class PrivacyGameTest implements FabricClientGameTest {
 		if (!wanted.equals(got)) throw new AssertionError(what + ": wanted " + wanted + ", got " + got);
 	}
 
+	/** @param keys what to type; > goes to the end of the text and v to the next line */
+	private static void type(ClientGameTestContext context, String keys) {
+		for (String key : keys.split("")) {
+			if (key.equals(">")) context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_END);
+			else if (key.equals("v")) context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN);
+			else if (!key.isEmpty()) context.getInput().typeChars(key);
+			context.waitTicks(1);
+		}
+	}
+
 	/** @return the sign's text on the server after the player closed the editor */
 	private static List<String> sign(ClientGameTestContext context, TestServerContext game, String type, String... lines) {
 		game.runCommand("setblock 0 -60 3 air");
@@ -39,7 +49,7 @@ public class PrivacyGameTest implements FabricClientGameTest {
 		});
 		context.waitFor(client -> client.gui.screen() instanceof AbstractSignEditScreen);
 		context.waitTicks(3);
-		if (!type.isEmpty()) context.getInput().typeChars(type);
+		type(context, type);
 		context.waitTicks(2);
 		context.setScreen(() -> null);
 		context.waitTicks(10);
@@ -65,8 +75,9 @@ public class PrivacyGameTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId, 30, 0, ContainerInput.QUICK_MOVE, client.player));
 		context.waitTicks(5);
-		if (!type.isEmpty()) context.getInput().typeChars(type);
+		type(context, type);
 		context.waitTicks(10);
+		AstravexGameTest.shot(context, "anvil-" + (type.isEmpty() ? "kept" : "typed"));
 		String got = game.computeOnServer(server -> {
 			var menu = (AnvilMenu) server.getPlayerList().getPlayers().getFirst().containerMenu;
 			if (!menu.getSlot(0).hasItem()) throw new AssertionError("the item is not in the anvil");
@@ -110,7 +121,15 @@ public class PrivacyGameTest implements FabricClientGameTest {
 			}
 			// Typing goes to the first line; the second one stays here.
 			expect(List.of(literal("abc"), literal(""), literal("x"), literal("")), sign(context, game, "abc", "\"\"", known, "\"x\"", "\"\""), "a sign with one typed line");
-			expect("Open Astravexabc", anvil(context, game, known, "abc"), "what was typed must arrive");
+			expect("abc", anvil(context, game, known, "abc"), "typing replaces a translated name");
+			expect("Open Astravexabc", anvil(context, game, known, ">abc"), "editing it on purpose still works");
+			expect(List.of(literal("abc"), literal(""), literal(""), literal("")), sign(context, game, "abc", known, key, "\"\"", "\"\""), "typing replaces the first line");
+			expect(List.of(literal(""), literal("abc"), literal(""), literal("")), sign(context, game, "vabc", known, key, "\"\"", "\"\""), "typing replaces another line");
+			expect(literal("Open Astravexab"), sign(context, game, ">ab", known, "\"\"", "\"\"", "\"\"").getFirst(), "editing a line on purpose still works");
+			expect("Hyperionabc", anvil(context, game, "\"Hyperion\"", "abc"), "normal names are not selected");
+			context.runOnClient(client -> Extras.style().textPrivacy = false);
+			expect("Open Astravexabc", anvil(context, game, known, "abc"), "switched off, the game does what it always does");
+			context.runOnClient(client -> Extras.style().textPrivacy = true);
 			// Menus that ask through a sign, and names without translations, work as ever.
 			expect(List.of(literal("12"), literal("^^^^"), literal("Enter price"), literal("")), sign(context, game, "12", "\"\"", "\"^^^^\"", "\"Enter price\"", "\"\""), "a menu's sign");
 			expect("Hyperion", anvil(context, game, "\"Hyperion\"", ""), "a normal name");

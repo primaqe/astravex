@@ -227,7 +227,11 @@ public final class AstravexClient implements ClientModInitializer {
 					if (mod.settings().style.emotes.on) pending = WheelScreen.emotes(null);
 					return 1;
 				}))
-				.then(ClientCommands.literal("outfit").then(ClientCommands.argument("number", IntegerArgumentType.integer(1, Outfits.COUNT)).executes(context -> {
+				// Without something to run on every word, a half typed command counts as unknown and goes to the server.
+				.then(ClientCommands.literal("outfit").executes(context -> {
+					context.getSource().sendError(Component.literal("Add the number of the outfit, like /avx outfit 1"));
+					return 0;
+				}).then(ClientCommands.argument("number", IntegerArgumentType.integer(1, Outfits.COUNT)).executes(context -> {
 					int index = IntegerArgumentType.getInteger(context, "number") - 1;
 					if (Outfits.wear(mod.settings(), index)) {
 						mod.changed();
@@ -242,7 +246,7 @@ public final class AstravexClient implements ClientModInitializer {
 				.then(ClientCommands.literal("update").executes(context -> open(MainScreen.Part.SETTINGS, "")))
 				.then(ClientCommands.literal("search").then(ClientCommands.argument("text", StringArgumentType.greedyString())
 						.executes(context -> open(MainScreen.Part.SEARCH, StringArgumentType.getString(context, "text")))))
-				.then(ClientCommands.literal("find").then(ClientCommands.argument("item", StringArgumentType.greedyString())
+				.then(ClientCommands.literal("find").executes(context -> open(MainScreen.Part.ITEMS, "")).then(ClientCommands.argument("item", StringArgumentType.greedyString())
 						.executes(context -> open(MainScreen.Part.ITEMS, StringArgumentType.getString(context, "item")))))
 				.then(ClientCommands.literal("finish").executes(context -> {
 					if (MainScreen.finishRoute(mod)) return 1;
