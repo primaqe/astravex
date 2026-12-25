@@ -78,6 +78,10 @@ public final class EditScreen extends Screen {
 		return new Area(box().right() - 60, box().y() + 49, 54, 14);
 	}
 
+	private Area delete() {
+		return new Area(box().right() - 106, box().y() + 49, 42, 14);
+	}
+
 	private Area mockMenu() {
 		return new Area((width - 176) / 2, Math.max(2, (height - 222) / 2), 176, 222);
 	}
@@ -151,9 +155,12 @@ public final class EditScreen extends Screen {
 			Ui.center(graphics, Type.BODY, percent(chosen), (smaller().right() + larger().x()) / 2, box.y() + 33, Ui.ACCENT_TEXT);
 			Page.button(graphics, larger(), "+", false, mouseX, mouseY);
 			if (Layout.changed(chosen)) Page.button(graphics, reset(), "Reset", false, mouseX, mouseY);
-			if (chosen.switchable()) Ui.toggle(graphics, toggle().x() + 2, toggle().y() + 1, chosen.on() ? 1 : 0);
+			Ui.toggle(graphics, toggle().x() + 2, toggle().y() + 1, chosen.on() ? 1 : 0);
 		}
-		Ui.text(graphics, Type.SMALL, "Escape saves. This box can be dragged too", box.x() + 10, box.y() + 53, Ui.FAINT);
+		boolean deletable = chosen != null && chosen.on();
+		if (deletable) Page.button(graphics, delete(), "Delete", false, mouseX, mouseY);
+		String hint = chosen == null ? "Escape saves. This box can be dragged too" : deletable ? "The Delete key works too" : "Switched off. The switch brings it back";
+		Ui.text(graphics, Type.SMALL, hint, box.x() + 10, box.y() + 53, Ui.FAINT);
 		Page.button(graphics, resetAll(), "Reset all", false, mouseX, mouseY);
 	}
 
@@ -187,7 +194,8 @@ public final class EditScreen extends Screen {
 					Layout.reset(chosen);
 					if (chosen == Part.CARDS) resetCards();
 				}
-				if (chosen.switchable() && toggle().contains(x, y)) chosen.turn(!chosen.on());
+				if (toggle().contains(x, y)) chosen.turn(!chosen.on());
+				else if (delete().contains(x, y)) chosen.turn(false);
 			}
 			mod.changed();
 			return true;
@@ -260,6 +268,12 @@ public final class EditScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (chosen != null && event.key() == GLFW.GLFW_KEY_DELETE) {
+			// It stays chosen, so that the switch can bring it back.
+			chosen.turn(false);
+			mod.changed();
+			return true;
+		}
 		int x = event.key() == GLFW.GLFW_KEY_LEFT ? -1 : event.key() == GLFW.GLFW_KEY_RIGHT ? 1 : 0;
 		int y = event.key() == GLFW.GLFW_KEY_UP ? -1 : event.key() == GLFW.GLFW_KEY_DOWN ? 1 : 0;
 		if (chosen == null || x == 0 && y == 0) return super.keyPressed(event);

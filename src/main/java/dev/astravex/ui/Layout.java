@@ -19,10 +19,6 @@ final class Layout {
 			this.title = title;
 		}
 
-		boolean switchable() {
-			return this != CARDS && this != NOTICES;
-		}
-
 		boolean on() {
 			Style style = Extras.style();
 			return switch (this) {
@@ -33,7 +29,8 @@ final class Layout {
 				case MANA -> style.mana.on;
 				case COMBO -> style.combo.on;
 				case PANEL -> style.helpers.on;
-				default -> true;
+				case CARDS -> style.cards;
+				case NOTICES -> style.notices;
 			};
 		}
 
@@ -47,8 +44,8 @@ final class Layout {
 				case MANA -> style.mana.on = on;
 				case COMBO -> style.combo.on = on;
 				case PANEL -> style.helpers.on = on;
-				default -> {
-				}
+				case CARDS -> style.cards = on;
+				case NOTICES -> style.notices = on;
 			}
 		}
 	}

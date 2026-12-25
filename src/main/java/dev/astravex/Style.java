@@ -479,4 +479,7 @@ public final class Style {
 	public Chat chat = new Chat();
 	public Helpers helpers = new Helpers();
 	public Map<String, Spot> places = new HashMap<>();
+	/** All small cards and all notices on the screen. */
+	public boolean cards = true;
+	public boolean notices = true;
 }

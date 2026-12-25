@@ -122,6 +122,7 @@ public final class Hud {
 	}
 
 	public static void notice(String title, List<String> lines, boolean good, boolean sound) {
+		if (!Extras.style().notices) return;
 		NOTICES.removeIf(notice -> notice.title.equals(title));
 		NOTICES.add(new Notice(title, lines.size() > 7 ? lines.subList(0, 7) : List.copyOf(lines), good, System.currentTimeMillis()));
 		if (NOTICES.size() > 3) NOTICES.removeFirst();
@@ -137,7 +138,7 @@ public final class Hud {
 		ComboMeter.draw(graphics, watcher.combo());
 		// They would shine through the page that lies above them.
 		if (!SideBoard.listShown() && !(Minecraft.getInstance().gui.screen() instanceof MainScreen screen && screen.live())) {
-			drawCards(graphics, mod, cards(mod, watcher));
+			if (Extras.style().cards) drawCards(graphics, mod, cards(mod, watcher));
 			drawNotices(graphics, Island.bottom());
 			drawCallout(graphics);
 			graphics.nextStratum();

@@ -348,7 +348,9 @@ final class CustomizePage extends Page {
 						new Toggle("Festivals and other big events", () -> island.big, on -> island.big = on),
 						new Toggle("Finished forge items", () -> island.forge, on -> island.forge = on),
 						new Toggle("Party invites", () -> island.invites, on -> island.invites = on))),
-				new Feature("Big callouts", "Important messages in a few large words", () -> callouts.on, on -> callouts.on = on, calls)));
+				new Feature("Big callouts", "Important messages in a few large words", () -> callouts.on, on -> callouts.on = on, calls),
+				new Feature("Cards", "The small cards for money, slayers, pets, goals and more", () -> style.cards, on -> style.cards = on, List.of()),
+				new Feature("Notices", "Messages at the top, with their sounds", () -> style.notices, on -> style.notices = on, List.of())));
 		groups.put("Chat", List.of(
 				new Feature("Clean chat", "Stacks repeated messages and hides the spam you choose", () -> chat.on, on -> chat.on = on, List.of(
 						new Toggle("Stack repeated messages", () -> chat.stack, on -> chat.stack = on),

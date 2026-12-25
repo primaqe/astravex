@@ -186,6 +186,24 @@ public class HelpersGameTest implements FabricClientGameTest {
 			context.waitTicks(2);
 			shot(context, "p-edit-moved");
 			expect(context.computeOnClient(client -> Extras.style().places.containsKey("BOARD") && Extras.style().places.get("CARDS").size == 1.5f), "the editor didn't change the places: " + context.computeOnClient(client -> Extras.style().places.keySet().toString()));
+			// The cards are chosen by now: the key switches them off, the button the scoreboard.
+			context.getInput().pressKey(GLFW.GLFW_KEY_DELETE);
+			context.waitTicks(3);
+			shot(context, "p-edit-deleted");
+			expect(!context.computeOnClient(client -> Extras.style().cards), "the Delete key didn't switch the cards off");
+			click(context, 400, 500);
+			context.waitTicks(3);
+			shot(context, "p-edit-button");
+			expect(context.computeOnClient(client -> Extras.style().board.on), "choosing the scoreboard changed it");
+			click(context, 706, 572);
+			context.waitTicks(3);
+			expect(!context.computeOnClient(client -> Extras.style().board.on), "the button didn't switch the scoreboard off");
+			// The switch in the box brings it back.
+			click(context, 836, 535);
+			context.waitTicks(3);
+			shot(context, "p-edit-back");
+			expect(context.computeOnClient(client -> Extras.style().board.on), "the switch didn't bring the scoreboard back");
+			context.runOnClient(client -> Extras.style().cards = true);
 			click(context, 750, 475);
 			context.waitTicks(3);
 			shot(context, "p-edit-menus");
