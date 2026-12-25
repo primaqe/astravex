@@ -278,7 +278,7 @@ final class CustomizePage extends Page {
 				slider("Seconds", 0.5, 8, 0.1, () -> callouts.seconds, value -> callouts.seconds = value, "%.1f"),
 				new Hue("Color", () -> callouts.color, value -> callouts.color = value),
 				new Toggle("Sound", () -> callouts.sound, on -> callouts.sound = on),
-				new Button(() -> "See it in the live view", "Test", () -> Hud.callout("§eAll blood mobs are out"))));
+				new Button(() -> "See it in the live view", "Test", () -> Hud.callout("§eAll blood mobs are out", true))));
 		for (int i = 0; i < callouts.rules.size(); i++) {
 			int index = i;
 			calls.add(new Words("Message " + (i + 1), "part of it = &ewhat to show", () -> callouts.rules.get(index), value -> callouts.rules.set(index, value)));

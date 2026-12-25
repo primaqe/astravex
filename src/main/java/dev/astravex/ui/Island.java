@@ -76,7 +76,7 @@ public final class Island {
 
 	private static void draw(GuiGraphicsExtractor graphics, boolean always) {
 		Style.Island style = Extras.style().island;
-		if (!style.on && !always) {
+		if (!always && !Layout.shown(Layout.Part.ISLAND)) {
 			width = 0;
 			return;
 		}

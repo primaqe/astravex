@@ -129,6 +129,30 @@ public class BelongingsGameTest implements FabricClientGameTest {
 			chest(game, "Obsidian Chest", lore(13, "chest", "Open Reward Chest", "Contents", "Enchanted Book (Rejuvenate III)", "Wither Essence x80", "Undead Essence x100", "Recombobulator 3000", "Strange Thing", "", "Cost", "1,000,000 Coins"));
 			openChest(context);
 			shot(context, "b-chest");
+			// The item's text goes above the panel, also where there is little room.
+			context.getInput().setCursorPos(640, 280);
+			context.waitTicks(3);
+			shot(context, "b-chest-hover");
+			context.runOnClient(client -> client.player.closeContainer());
+			AstravexGameTest.scale(context, 3);
+			context.getInput().setCursorPos(5, 5);
+			openChest(context);
+			shot(context, "b-chest-narrow");
+			context.getInput().setCursorPos(639, 240);
+			context.waitTicks(3);
+			shot(context, "b-chest-narrow-hover");
+			context.getInput().setCursorPos(5, 5);
+			// Even when the player puts it right on the chest.
+			context.runOnClient(client -> {
+				dev.astravex.Style.Spot spot = new dev.astravex.Style.Spot();
+				spot.x = 0.5;
+				spot.y = 0.4;
+				Extras.style().places.put("CHEST", spot);
+			});
+			context.waitTicks(3);
+			shot(context, "b-chest-under");
+			context.runOnClient(client -> Extras.style().places.remove("CHEST"));
+			AstravexGameTest.scale(context, 2);
 			context.runOnClient(client -> client.player.closeContainer());
 			chest(game, "Catacombs - Floor VII", lore(10, "chest", "Wood Chest", "Contents", "Undead Essence x20", "", "Cost", "FREE") + "," + lore(11, "chest", "Obsidian Chest", "Contents", "Recombobulator 3000", "", "Cost", "1,000,000 Coins")
 					+ "," + lore(12, "chest", "Bedrock Chest", "Contents", "Undead Essence x100", "", "Cost", "2,000,000 Coins"));

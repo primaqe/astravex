@@ -16,12 +16,13 @@ import java.util.stream.Stream;
 
 /** Lets the player place, scale and switch off everything the mod draws on the screen. */
 public final class EditScreen extends Screen {
-	private static final List<String> TABS = List.of("On your screen", "Beside menus");
+	private static final List<Situation> SITUATIONS = List.of(Situation.values());
+	private static final int COLUMNS = 3;
 	private static final int SNAP = 4;
 	private static final int MARGIN = 5;
 	private static final int BOX_WIDTH = 236;
 	private static final int BOX_HEIGHT = 68;
-	private static int tab;
+	private static Situation situation = Situation.EVERYWHERE;
 	/** How far the box was pulled away from its place. */
 	private static int boxX;
 	private static int boxY;
@@ -29,6 +30,8 @@ public final class EditScreen extends Screen {
 	private final Astravex mod;
 	private final Screen parent;
 	private Part chosen;
+	/** Whether the list of situations is open. */
+	private boolean listed;
 	private boolean dragging;
 	private boolean draggingBox;
 	private double grabX;
@@ -42,10 +45,25 @@ public final class EditScreen extends Screen {
 		super(Component.literal("Edit your screen"));
 		this.mod = mod;
 		this.parent = parent;
+		// Else changes could be for one place only without the player noticing.
+		situation = Situation.EVERYWHERE;
 	}
 
 	private static List<Part> parts() {
-		return Stream.of(Part.values()).filter(part -> part == Part.PANEL == (tab == 1)).toList();
+		return Stream.of(Part.values()).filter(part -> switch (situation) {
+			case MENU -> part == Part.PANEL;
+			case REWARD -> part == Part.CHEST;
+			default -> !part.menu();
+		}).toList();
+	}
+
+	static Situation situation() {
+		return situation;
+	}
+
+	private void choose(Situation wanted) {
+		situation = wanted;
+		chosen = null;
 	}
 
 	// ---- the box with the buttons
@@ -54,8 +72,28 @@ public final class EditScreen extends Screen {
 		return new Area(Math.clamp((width - BOX_WIDTH) / 2 + boxX, 0, Math.max(0, width - BOX_WIDTH)), Math.clamp(Math.min(height - BOX_HEIGHT - 44, height * 64 / 100) + boxY, 0, Math.max(0, height - BOX_HEIGHT)), BOX_WIDTH, BOX_HEIGHT);
 	}
 
-	private Area tabs() {
-		return new Area(box().x() + 6, box().y() + 6, BOX_WIDTH - 12, 18);
+	private Area name() {
+		return new Area(box().x() + 28, box().y() + 6, BOX_WIDTH - 56, 18);
+	}
+
+	private Area before() {
+		return new Area(box().x() + 6, box().y() + 6, 18, 18);
+	}
+
+	private Area after() {
+		return new Area(box().right() - 24, box().y() + 6, 18, 18);
+	}
+
+	/** Above the box, or below it where there is no room. */
+	private Area list() {
+		int tall = (SITUATIONS.size() + COLUMNS - 1) / COLUMNS * 19 + 9;
+		int y = box().y() - tall - 4 >= 2 ? box().y() - tall - 4 : Math.min(height - tall - 2, box().bottom() + 4);
+		return new Area(box().x(), y, BOX_WIDTH, tall);
+	}
+
+	private Area entry(int index) {
+		int wide = (BOX_WIDTH - 12 - (COLUMNS - 1) * 3) / COLUMNS;
+		return new Area(list().x() + 6 + index % COLUMNS * (wide + 3), list().y() + 6 + index / COLUMNS * 19, wide, 16);
 	}
 
 	private Area smaller() {
@@ -97,26 +135,29 @@ public final class EditScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		super.extractRenderState(graphics, mouseX, mouseY, delta);
 		Ui.theme(mod.settings().style.theme);
-		if (tab == 1) {
+		if (situation.menu()) {
 			Area menu = mockMenu();
 			Ui.round(graphics, menu.x(), menu.y(), menu.width(), menu.height(), 6, 0x60202028);
 			Ui.border(graphics, menu.x(), menu.y(), menu.width(), menu.height(), 6, 0x30FFFFFF);
-			Ui.center(graphics, Type.BODY, "Any menu", width / 2, menu.y() + 8, Ui.FAINT);
-			SidePanel.Content example = Helpers.example();
-			SidePanel.draw(graphics, SidePanel.beside(menu, example.height(), width, height), example, -1, -1);
+			Ui.center(graphics, Type.BODY, situation == Situation.REWARD ? "Reward chest" : "Any menu", width / 2, menu.y() + 8, Ui.FAINT);
+			if (situation == Situation.REWARD) {
+				ChestValue.example(graphics, menu);
+			} else {
+				SidePanel.draw(graphics, menu, Helpers.example(), -1, -1);
+			}
 		} else {
 			Hud.examples(graphics, mod);
 		}
-		Part over = dragging ? chosen : box().contains(mouseX, mouseY) ? null : at(mouseX, mouseY);
+		Part over = dragging ? chosen : box().contains(mouseX, mouseY) || listed && list().contains(mouseX, mouseY) ? null : at(mouseX, mouseY);
 		graphics.nextStratum();
 		for (Part part : parts()) {
 			Area area = Layout.area(part);
 			if (area == null) continue;
 			Area frame = area.inset(-2);
-			if (!part.on()) Ui.round(graphics, frame.x(), frame.y(), frame.width(), frame.height(), 5, 0xB0101014);
+			if (!Layout.shown(part)) Ui.round(graphics, frame.x(), frame.y(), frame.width(), frame.height(), 5, 0xB0101014);
 			boolean lit = part == over || part == chosen;
 			Ui.border(graphics, frame.x(), frame.y(), frame.width(), frame.height(), 5, part == chosen ? Ui.ACCENT : lit ? 0xC0FFFFFF : 0x48FFFFFF);
-			if (!part.on()) Ui.center(graphics, Type.SMALL, "Off", area.x() + area.width() / 2, area.y() + area.height() / 2 - 3, Ui.MUTED);
+			if (!Layout.shown(part)) Ui.center(graphics, Type.SMALL, "Off", area.x() + area.width() / 2, area.y() + area.height() / 2 - 3, Ui.MUTED);
 			if (lit) label(graphics, part, frame);
 		}
 		if (dragging) {
@@ -126,6 +167,12 @@ public final class EditScreen extends Screen {
 		}
 		graphics.nextStratum();
 		drawBox(graphics, mouseX, mouseY);
+		if (!listed) return;
+		Area list = list();
+		Ui.shadow(graphics, list.x(), list.y(), list.width(), list.height(), 0xC0000000);
+		Ui.round(graphics, list.x(), list.y(), list.width(), list.height(), 8, 0xF40C0C12);
+		Ui.border(graphics, list.x(), list.y(), list.width(), list.height(), 8, 0x38FFFFFF);
+		for (int i = 0; i < SITUATIONS.size(); i++) Page.button(graphics, entry(i), SITUATIONS.get(i).title, SITUATIONS.get(i) == situation, mouseX, mouseY);
 	}
 
 	private void label(GuiGraphicsExtractor graphics, Part part, Area frame) {
@@ -146,7 +193,9 @@ public final class EditScreen extends Screen {
 		Ui.shadow(graphics, box.x(), box.y(), box.width(), box.height(), 0xC0000000);
 		Ui.round(graphics, box.x(), box.y(), box.width(), box.height(), 8, 0xF40C0C12);
 		Ui.border(graphics, box.x(), box.y(), box.width(), box.height(), 8, 0x38FFFFFF);
-		Page.tabs(graphics, tabs(), TABS, tab, mouseX, mouseY);
+		Page.button(graphics, before(), "<", false, mouseX, mouseY);
+		Page.button(graphics, name(), situation.title, true, mouseX, mouseY);
+		Page.button(graphics, after(), ">", false, mouseX, mouseY);
 		if (chosen == null) {
 			Ui.text(graphics, Type.BODY, "Drag a part, turn the wheel for its size", box.x() + 10, box.y() + 33, Ui.TEXT);
 		} else {
@@ -155,11 +204,13 @@ public final class EditScreen extends Screen {
 			Ui.center(graphics, Type.BODY, percent(chosen), (smaller().right() + larger().x()) / 2, box.y() + 33, Ui.ACCENT_TEXT);
 			Page.button(graphics, larger(), "+", false, mouseX, mouseY);
 			if (Layout.changed(chosen)) Page.button(graphics, reset(), "Reset", false, mouseX, mouseY);
-			Ui.toggle(graphics, toggle().x() + 2, toggle().y() + 1, chosen.on() ? 1 : 0);
+			Ui.toggle(graphics, toggle().x() + 2, toggle().y() + 1, Layout.shown(chosen) ? 1 : 0);
 		}
-		boolean deletable = chosen != null && chosen.on();
+		boolean deletable = chosen != null && Layout.shown(chosen);
 		if (deletable) Page.button(graphics, delete(), "Delete", false, mouseX, mouseY);
-		String hint = chosen == null ? "Escape saves. This box can be dragged too" : deletable ? "The Delete key works too" : "Switched off. The switch brings it back";
+		String hint = chosen == null ? situation.place() ? "Only changes how it looks there" : "Escape saves. This box can be dragged too"
+				: !deletable ? !situation.place() ? "Switched off. The switch brings it back" : chosen.on() ? "Only off here" : "Off everywhere"
+				: situation.place() && !Layout.changed(chosen) ? "Same as everywhere" : "The Delete key works too";
 		Ui.text(graphics, Type.SMALL, hint, box.x() + 10, box.y() + 53, Ui.FAINT);
 		Page.button(graphics, resetAll(), "Reset all", false, mouseX, mouseY);
 	}
@@ -176,30 +227,42 @@ public final class EditScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double x = event.x();
 		double y = event.y();
+		if (listed && list().contains(x, y)) {
+			for (int i = 0; i < SITUATIONS.size(); i++) {
+				if (!entry(i).contains(x, y)) continue;
+				choose(SITUATIONS.get(i));
+				listed = false;
+			}
+			return true;
+		}
 		if (box().contains(x, y)) {
 			draggingBox = true;
 			grabX = x - boxX;
 			grabY = y - boxY;
-			int wanted = Page.tabAt(tabs(), TABS.size(), x, y);
-			if (wanted >= 0) {
-				tab = wanted;
-				chosen = null;
+			boolean open = name().contains(x, y) && !listed;
+			listed = open;
+			int step = before().contains(x, y) ? -1 : after().contains(x, y) ? 1 : 0;
+			if (open) {
+				draggingBox = false;
+			} else if (step != 0) {
+				choose(SITUATIONS.get(Math.floorMod(situation.ordinal() + step, SITUATIONS.size())));
 			} else if (resetAll().contains(x, y)) {
 				parts().forEach(Layout::reset);
-				if (tab == 0) resetCards();
+				if (situation == Situation.EVERYWHERE) resetCards();
 			} else if (chosen != null) {
 				if (smaller().contains(x, y)) Layout.resize(chosen, -1, width, height);
 				if (larger().contains(x, y)) Layout.resize(chosen, 1, width, height);
 				if (reset().contains(x, y)) {
 					Layout.reset(chosen);
-					if (chosen == Part.CARDS) resetCards();
+					if (chosen == Part.CARDS && situation == Situation.EVERYWHERE) resetCards();
 				}
-				if (toggle().contains(x, y)) chosen.turn(!chosen.on());
-				else if (delete().contains(x, y)) chosen.turn(false);
+				if (toggle().contains(x, y)) Layout.show(chosen, !Layout.shown(chosen));
+				else if (delete().contains(x, y)) Layout.show(chosen, false);
 			}
 			mod.changed();
 			return true;
 		}
+		listed = false;
 		chosen = at(x, y);
 		if (chosen == null) return false;
 		dragging = true;
@@ -258,6 +321,7 @@ public final class EditScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		if (listed && list().contains(x, y)) return true;
 		Part part = box().contains(x, y) ? chosen : at(x, y);
 		if (part == null || scrollY == 0) return false;
 		chosen = part;
@@ -270,7 +334,7 @@ public final class EditScreen extends Screen {
 	public boolean keyPressed(KeyEvent event) {
 		if (chosen != null && event.key() == GLFW.GLFW_KEY_DELETE) {
 			// It stays chosen, so that the switch can bring it back.
-			chosen.turn(false);
+			Layout.show(chosen, false);
 			mod.changed();
 			return true;
 		}

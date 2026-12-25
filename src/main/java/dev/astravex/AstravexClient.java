@@ -126,10 +126,12 @@ public final class AstravexClient implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) ScreenEvents.afterExtract(screen).register((drawn, graphics, mouseX, mouseY, delta) -> Hud.drawCopied(graphics));
 			if (screen instanceof AbstractContainerScreen<?> menu) {
-				ScreenEvents.afterExtract(screen).register((drawn, graphics, mouseX, mouseY, delta) -> {
-					Finder.mark(graphics, menu);
+				ScreenEvents.afterExtract(screen).register((drawn, graphics, mouseX, mouseY, delta) -> Finder.mark(graphics, menu));
+				// Above the menu's picture, but below its items and everything that appears under the mouse.
+				ScreenEvents.afterBackground(screen).register((drawn, graphics, mouseX, mouseY, delta) -> {
 					ChestValue.draw(graphics, menu, mod);
 					Helpers.draw(graphics, menu, mod, mouseX, mouseY);
+					graphics.nextStratum();
 				});
 				SlotLocker.release();
 				ScreenKeyboardEvents.afterKeyRelease(screen).register((released, event) -> {

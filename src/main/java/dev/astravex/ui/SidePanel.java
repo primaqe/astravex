@@ -27,13 +27,21 @@ final class SidePanel {
 	private SidePanel() {
 	}
 
-	/** Right of the menu; on narrow screens on the other side or in the corner. */
-	static Area beside(AbstractContainerScreen<?> menu, int height, int screenWidth, int screenHeight) {
+	/** Where a menu is on the screen. */
+	static Area of(AbstractContainerScreen<?> menu) {
 		ContainerScreenAccessor place = (ContainerScreenAccessor) menu;
-		return beside(new Area(place.astravex$left(), place.astravex$top(), place.astravex$width(), place.astravex$height()), height, screenWidth, screenHeight);
+		return new Area(place.astravex$left(), place.astravex$top(), place.astravex$width(), place.astravex$height());
 	}
 
-	static Area beside(Area menu, int height, int screenWidth, int screenHeight) {
+	/** Until {@link Layout#end}. @return where to draw it */
+	static Area begin(GuiGraphicsExtractor graphics, Layout.Part part, Area menu, int height) {
+		Area natural = beside(menu, height, graphics.guiWidth(), graphics.guiHeight());
+		Layout.beginBeside(graphics, part, natural, menu);
+		return natural;
+	}
+
+	/** Right of the menu; on narrow screens on the other side or in the corner. */
+	private static Area beside(Area menu, int height, int screenWidth, int screenHeight) {
 		int x = menu.right() + 6 + WIDTH <= screenWidth - 2 ? menu.right() + 6 : Math.max(2, menu.x() - WIDTH - 6);
 		return new Area(x, Math.clamp(menu.y(), 2, Math.max(2, screenHeight - height - 2)), WIDTH, height);
 	}
@@ -46,8 +54,8 @@ final class SidePanel {
 		return y >= 0 && y < content.rows.size() * ROW ? (int) (y / ROW) : -1;
 	}
 
-	static void draw(GuiGraphicsExtractor graphics, Area place, Content content, int mouseX, int mouseY) {
-		Layout.begin(graphics, Layout.Part.PANEL, place);
+	static void draw(GuiGraphicsExtractor graphics, Area menu, Content content, int mouseX, int mouseY) {
+		Area place = begin(graphics, Layout.Part.PANEL, menu, content.height());
 		int over = at(content, mouseX, mouseY);
 		int x = place.x();
 		int right = place.right() - 8;

@@ -230,14 +230,16 @@ public final class Helpers {
 
 	public static void draw(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> menu, Astravex mod, int mouseX, int mouseY) {
 		Content shown = beside(menu, mod);
-		if (shown != null) SidePanel.draw(graphics, SidePanel.beside(menu, shown.height(), graphics.guiWidth(), graphics.guiHeight()), shown, mouseX, mouseY);
+		// Where it lies under the menu, the mouse is meant for the menu.
+		if (shown != null && SidePanel.of(menu).contains(mouseX, mouseY)) mouseX = -1;
+		if (shown != null) SidePanel.draw(graphics, SidePanel.of(menu), shown, mouseX, mouseY);
 	}
 
 	/** @return whether the click belongs to the panel and not to the menu, where it would drop the held item */
 	public static boolean click(AbstractContainerScreen<?> menu, Astravex mod, double x, double y) {
 		Content shown = beside(menu, mod);
 		Area area = Layout.area(Layout.Part.PANEL);
-		if (shown == null || area == null || !area.contains(x, y)) return false;
+		if (shown == null || area == null || !area.contains(x, y) || SidePanel.of(menu).contains(x, y)) return false;
 		int row = SidePanel.at(shown, x, y);
 		// Items in the mouse's hand would fall to the ground when the menu closes.
 		if (row >= 0 && shown.rows().get(row).id() != null && menu.getMenu().getCarried().isEmpty()) Page.market(mod, shown.rows().get(row).id());

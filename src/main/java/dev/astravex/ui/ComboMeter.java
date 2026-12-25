@@ -15,9 +15,8 @@ final class ComboMeter {
 	}
 
 	static void draw(GuiGraphicsExtractor graphics, Combo combo) {
-		Style.Combo style = Extras.style().combo;
 		long now = System.currentTimeMillis();
-		if (!style.on || Minecraft.getInstance().gui.screen() != null || !combo.active(now)) return;
+		if (!Layout.shown(Layout.Part.COMBO) || Minecraft.getInstance().gui.screen() != null || !combo.active(now)) return;
 		paint(graphics, combo, now);
 	}
 

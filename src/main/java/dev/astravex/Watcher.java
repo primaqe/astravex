@@ -195,7 +195,7 @@ public final class Watcher {
 		}
 		dev.astravex.Style style = mod.settings().style;
 		String callout = style.callouts.on ? Callouts.match(text, style.callouts.rules) : null;
-		if (callout != null) Hud.callout(callout);
+		if (callout != null) Hud.callout(callout, false);
 		if (style.orders.on && mod.orders().chat(text, mod.market, now)) mod.changed();
 		if (style.belongings.loans && Loans.joined(text) != null) remind(Loans.joined(text), now);
 		if (text.startsWith("[Sacks]")) readSacks(message, now);

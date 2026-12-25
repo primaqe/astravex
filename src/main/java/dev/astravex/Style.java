@@ -2,8 +2,10 @@ package dev.astravex;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Everything on the Customize page. Each group has its own switch; colors are 0xRRGGBB. */
 public final class Style {
@@ -479,6 +481,8 @@ public final class Style {
 	public Chat chat = new Chat();
 	public Helpers helpers = new Helpers();
 	public Map<String, Spot> places = new HashMap<>();
+	/** Parts that are hidden in one place only, like "DUNGEONS:BOARD". Places have such names in the map above too. */
+	public Set<String> hiddenAt = new HashSet<>();
 	/** All small cards and all notices on the screen. */
 	public boolean cards = true;
 	public boolean notices = true;

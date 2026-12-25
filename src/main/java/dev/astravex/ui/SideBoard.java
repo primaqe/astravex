@@ -50,6 +50,7 @@ public final class SideBoard {
 	public static boolean draw(GuiGraphicsExtractor graphics, Objective objective) {
 		if (!active()) return false;
 		if (Minecraft.getInstance().gui.screen() instanceof EditScreen) return true;
+		if (!Layout.shown(Layout.Part.BOARD)) return false;
 		Scoreboard scoreboard = objective.getScoreboard();
 		List<Component> lines = new ArrayList<>();
 		boolean gap = false;

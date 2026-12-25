@@ -47,9 +47,9 @@ final class Gauges {
 	}
 
 	static void draw(GuiGraphicsExtractor graphics, Style style, Watcher watcher) {
-		if (style.buffs.on) rings(graphics, style.buffs, watcher.buffs());
+		if (Layout.shown(Layout.Part.BUFFS)) rings(graphics, style.buffs, watcher.buffs());
 		Minecraft client = Minecraft.getInstance();
-		if (style.mana.on && client.gui.screen() == null && client.options.getCameraType().isFirstPerson()) mana(graphics, style, watcher.mana());
+		if (Layout.shown(Layout.Part.MANA) && client.gui.screen() == null && client.options.getCameraType().isFirstPerson()) mana(graphics, style, watcher.mana());
 	}
 
 	/** For the editor. */

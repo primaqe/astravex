@@ -50,7 +50,7 @@ Off at first: name style, match my armor, trails, hit feedback, capes and wings,
 **Your own cape or wings:** put a PNG, JPG or GIF (capes only) into `config/astravex/pictures` (there is a button for the folder) and choose it under `Cape and wings`. A cape is 10 wide and 16 high; for wings, draw the right one with the shoulder at the left edge.
 **Search:** the magnifier in the menu, Ctrl+F or `/avx search` finds features, single options, settings, commands, your items and recipes, and a click takes you there.
 
-**Screen editor:** `/avx edit`, or `Edit screen` in Customize and the settings. Drag a part, turn the mouse wheel for its size, use the arrow keys for single steps. Shift places it without snapping. The Delete key or the Delete button switches the chosen part off; its switch brings it back.
+**Screen editor:** `/avx edit`, or `Edit screen` in Customize and the settings. Drag a part, turn the mouse wheel for its size, use the arrow keys for single steps. Shift places it without snapping. The Delete key or the Delete button switches the chosen part off; its switch brings it back. The button at the top of the box chooses the situation: what you change under `Everywhere` counts for all places, while the hub, your island, the Garden, dungeons, Kuudra, the mining, combat and foraging islands and the Rift can each differ from it. `Beside menus` and `Reward chests` are for the panels next to menus.
 
 **Hotkeys:** every key can be changed in the options of its feature, or all of them in `/avx settings`.
 

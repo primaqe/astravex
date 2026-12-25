@@ -72,11 +72,21 @@ public final class ChestValue {
 				for (int i = 0; i < 2; i++) Ui.border(graphics, x - 1 - i, y - 1 - i, 18 + i * 2, 18 + i * 2, 3, Ui.GOOD);
 			}
 		}
+		paint(graphics, SidePanel.of(menu), lines);
+	}
+
+	/** For the editor. */
+	static void example(GuiGraphicsExtractor graphics, Area menu) {
+		List<Ui.Line> lines = List.of(new Ui.Line(Type.BOLD, "Profit", Ui.TEXT, "+5.9M", Ui.GOOD), new Ui.Line(Type.BODY, "Recombobulator 3000", Ui.MUTED, "6.8M", Ui.GOLD),
+				new Ui.Line(Type.BODY, "80x Wither Essence", Ui.MUTED, "240k", Ui.GOLD), new Ui.Line(Type.BODY, "Cost", Ui.MUTED, "-1M", Ui.BAD));
+		paint(graphics, menu, lines);
+	}
+
+	private static void paint(GuiGraphicsExtractor graphics, Area menu, List<Ui.Line> lines) {
 		int height = lines.size() * 11 + 11;
-		Area area = SidePanel.beside(menu, height, graphics.guiWidth(), graphics.guiHeight());
+		Area area = SidePanel.begin(graphics, Layout.Part.CHEST, menu, height);
 		int x = area.x();
 		int y = area.y();
-		Layout.begin(graphics, Layout.Part.PANEL, area);
 		Ui.shadow(graphics, x, y, WIDTH, height, 0xA0000000);
 		Ui.round(graphics, x, y, WIDTH, height, 7, 0xF0111117);
 		Ui.border(graphics, x, y, WIDTH, height, 7, Ui.DIVIDER);
