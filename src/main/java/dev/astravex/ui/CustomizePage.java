@@ -364,6 +364,8 @@ final class CustomizePage extends Page {
 						new Toggle("Hide kill combo", () -> chat.combo, on -> chat.combo = on),
 						new Toggle("Hide sales and announcements", () -> chat.ads, on -> chat.ads = on),
 						new Words("Hide messages with", "words, separated by commas", () -> chat.words, value -> chat.words = value)))));
+		groups.put("Privacy", List.of(
+				new Feature("Quiet signs and anvils", "Keep your own translations and key names until you type", () -> style.textPrivacy, on -> style.textPrivacy = on, List.of())));
 		return groups;
 	}
 
