@@ -58,6 +58,7 @@ public final class RewardChest {
 			Matcher matcher = COINS.matcher(line);
 			if (matcher.matches()) coins += Text.number(matcher.group(1));
 			else if (KEYS.containsKey(line)) coins += key(KEYS.get(line), market);
+			else if (line.equals("Dungeon Chest Key") && market.of("DUNGEON_CHEST_KEY") != null) coins += market.of("DUNGEON_CHEST_KEY").buy();
 		}
 		return parts.isEmpty() ? null : new Value(parts, coins);
 	}

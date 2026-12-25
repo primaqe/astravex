@@ -100,7 +100,16 @@ public final class Market {
 				if (of(prefix + id) != null) return prefix + id;
 			}
 		}
-		Catalog.Item item = catalog.byName(name);
+		if (name.endsWith(" Dye") && of("DYE_" + key(name.substring(0, name.length() - 4))) != null) return "DYE_" + key(name.substring(0, name.length() - 4));
+		if (name.startsWith("[Lvl 1] ")) {
+			// The rarity is only in the color. The cheapest one promises nothing that is not there.
+			for (String tier : TIERS) {
+				String id = "PET-" + key(name.substring(8)) + "-" + tier;
+				if (of(id) != null) return id;
+			}
+		}
+		// With all its signs, as the one for fragged items matters.
+		Catalog.Item item = catalog.byName(shown);
 		return item == null ? null : item.id();
 	}
 

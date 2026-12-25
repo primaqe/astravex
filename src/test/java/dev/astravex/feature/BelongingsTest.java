@@ -324,6 +324,22 @@ class BelongingsTest {
 		assertNull(RewardChest.read(List.of("Click to open!"), market));
 	}
 
+	@Test
+	void rewardChestsKnowWhichItemIsMeant() {
+		Map<String, Market.Price> prices = Map.of("STARRED_BONZO_MASK", auction(1_822_222), "BONZO_MASK", auction(640_000), "DYE_NECRON", auction(24_000_000), "PET-SPIRIT-LEGENDARY", auction(4_000_000),
+				"PET-SPIRIT-EPIC", auction(2_600_000), "INFINITE_SPIRIT_LEAP", auction(55_000_000), "DUNGEON_CHEST_KEY", bazaar(500_000, 400_000));
+		for (boolean fraggedFirst : new boolean[]{true, false}) {
+			Market market = new Market(fraggedFirst ? catalog("STARRED_BONZO_MASK", "Bonzo's Mask", "BONZO_MASK", "Bonzo's Mask") : catalog("BONZO_MASK", "Bonzo's Mask", "STARRED_BONZO_MASK", "Bonzo's Mask"), prices);
+			assertEquals(640_000, RewardChest.read(List.of("Contents", "Bonzo's Mask", "", "Cost", "FREE"), market).loot());
+			assertEquals("STARRED_BONZO_MASK", market.find("⚚ Bonzo's Mask"));
+		}
+		Market market = new Market(catalog("INFINITE_SPIRIT_LEAP", "InfiniLeap™"), prices);
+		assertEquals("INFINITE_SPIRIT_LEAP", market.find("InfiniLeap™"));
+		RewardChest.Value value = RewardChest.read(List.of("Contents", "Necron Dye", "[Lvl 1] Spirit", "", "Cost", "1,000,000 Coins", "Dungeon Chest Key"), market);
+		assertEquals(26_600_000, value.loot());
+		assertEquals(1_500_000, value.cost());
+	}
+
 	// ---- chat
 
 	@Test

@@ -16,6 +16,8 @@ import java.util.Map;
 public final class Catalog {
 	private static final int[] TIER_COLORS = {0xFFFFFFFF, 0xFF55FF55, 0xFF5B7BFF, 0xFFB85CFF, 0xFFFFAA00, 0xFFFF7AE8, 0xFF55FFFF, 0xFFFF5555, 0xFFFF5555};
 
+	private static final String FRAGGED = "STARRED_";
+
 	/** @param tier 0 common to 8 very special */
 	public record Item(String id, String name, int tier, double npc, Look look) {
 		public int color() {
@@ -47,7 +49,9 @@ public final class Catalog {
 	}
 
 	public void add(Item item) {
-		if (byId.putIfAbsent(item.id, item) == null) byName.putIfAbsent(item.name.toLowerCase(Locale.ROOT), item);
+		if (byId.putIfAbsent(item.id, item) != null) return;
+		// Items upgraded with boss fragments have the same name as the plain ones, but cost far more.
+		byName.merge(key(item.name), item, (first, other) -> first.id.equals(FRAGGED + other.id) ? other : first);
 	}
 
 	public Collection<Item> items() {
@@ -73,7 +77,18 @@ public final class Catalog {
 
 	/** Finds an item by the name shown in game, which may carry a reforge, stars or a level. */
 	public Item byName(String shown) {
-		String name = Text.plain(shown).replaceAll("[^\\p{ASCII}]", "").replaceAll("\\s+", " ").strip().toLowerCase(Locale.ROOT);
+		Item item = plain(shown);
+		// Only this sign tells them apart.
+		return item != null && shown.contains("⚚") ? byId.getOrDefault(FRAGGED + item.id, item) : item;
+	}
+
+	/** Without signs like ™ and stars, which menus and messages do not always write. */
+	private static String key(String name) {
+		return Text.plain(name).replaceAll("[^\\p{ASCII}]", "").replaceAll("\\s+", " ").strip().toLowerCase(Locale.ROOT);
+	}
+
+	private Item plain(String shown) {
+		String name = key(shown);
 		Item exact = byName.get(name);
 		if (exact != null || name.startsWith("[lvl")) return exact;
 		// A reforge only ever stands in front, and it is one or two words long.
