@@ -486,6 +486,4 @@ public final class Style {
 	/** All small cards and all notices on the screen. */
 	public boolean cards = true;
 	public boolean notices = true;
-	/** Whether signs and anvils keep translated text to themselves until the player types. */
-	public boolean textPrivacy = true;
 }

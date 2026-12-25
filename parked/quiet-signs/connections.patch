@@ -1,0 +1,66 @@
+diff --git b/README.md a/README.md
+index 920d8df..cd8715b 100644
+--- b/README.md
++++ a/README.md
+@@ -52,6 +52,8 @@ Off at first: name style, match my armor, trails, hit feedback, capes and wings,
+ 
+ **Screen editor:** `/avx edit`, or `Edit screen` in Customize and the settings. Drag a part, turn the mouse wheel for its size, use the arrow keys for single steps. Shift places it without snapping. The Delete key or the Delete button switches the chosen part off; its switch brings it back. The button at the top of the box chooses the situation: what you change under `Everywhere` counts for all places, while the hub, your island, the Garden, dungeons, Kuudra, the mining, combat and foraging islands and the Rift can each differ from it. `Beside menus` and `Reward chests` are for the panels next to menus.
+ 
++**Quiet signs and anvils:** Minecraft sends the text of signs and anvils back to the server even if you typed nothing. Where the server used translations or key names, that text comes from your own language, resource packs, mods and controls. Astravex keeps such text to itself, and selects it so that typing replaces it. Press End first if you want to edit it; then it is sent. All translations are treated alike, so the server gets no answer rather than a wrong one, and it can notice that. On a sign you typed on, translated lines you did not touch are sent empty. In an anvil, an item whose name is a translation loses that name when you take the result; a note above the anvil tells you. It only works on servers and can be switched off in Customize.
++
+ **Hotkeys:** every key can be changed in the options of its feature, or all of them in `/avx settings`.
+ 
+ **Slot lock:** open your inventory and press L over a slot to lock it. Hold L and move to the hotbar to bind the two: a shift-click then swaps them. L does nothing outside the inventory, but locked slots stay protected everywhere, also from dropping. In dungeons the drop key stays free, as it uses your class ability there.
+diff --git b/src/gametest/resources/fabric.mod.json a/src/gametest/resources/fabric.mod.json
+index 8f2b8a7..c6f1f0c 100644
+--- b/src/gametest/resources/fabric.mod.json
++++ a/src/gametest/resources/fabric.mod.json
+@@ -1 +1 @@
+-{"schemaVersion":1,"id":"astravex-test","version":"1.0.0","environment":"client","entrypoints":{"fabric-client-gametest":["dev.astravex.test.AstravexGameTest","dev.astravex.test.CustomizeGameTest", "dev.astravex.test.LooksGameTest", "dev.astravex.test.ProgressGameTest", "dev.astravex.test.LocksGameTest", "dev.astravex.test.MenuGameTest", "dev.astravex.test.HatsGameTest", "dev.astravex.test.BelongingsGameTest", "dev.astravex.test.ChatGameTest", "dev.astravex.test.HelpersGameTest", "dev.astravex.test.DisclosureGameTest"]}}
++{"schemaVersion":1,"id":"astravex-test","version":"1.0.0","environment":"client","entrypoints":{"fabric-client-gametest":["dev.astravex.test.AstravexGameTest","dev.astravex.test.CustomizeGameTest", "dev.astravex.test.LooksGameTest", "dev.astravex.test.ProgressGameTest", "dev.astravex.test.LocksGameTest", "dev.astravex.test.MenuGameTest", "dev.astravex.test.HatsGameTest", "dev.astravex.test.BelongingsGameTest", "dev.astravex.test.ChatGameTest", "dev.astravex.test.HelpersGameTest", "dev.astravex.test.PrivacyGameTest", "dev.astravex.test.DisclosureGameTest"]}}
+diff --git b/src/main/java/dev/astravex/Style.java a/src/main/java/dev/astravex/Style.java
+index bfcc1de..2d59ea0 100644
+--- b/src/main/java/dev/astravex/Style.java
++++ a/src/main/java/dev/astravex/Style.java
+@@ -486,4 +486,6 @@ public final class Style {
+ 	/** All small cards and all notices on the screen. */
+ 	public boolean cards = true;
+ 	public boolean notices = true;
++	/** Whether signs and anvils keep translated text to themselves until the player types. */
++	public boolean textPrivacy = true;
+ }
+diff --git b/src/main/java/dev/astravex/ui/CustomizePage.java a/src/main/java/dev/astravex/ui/CustomizePage.java
+index 582f4bd..dba4ca1 100644
+--- b/src/main/java/dev/astravex/ui/CustomizePage.java
++++ a/src/main/java/dev/astravex/ui/CustomizePage.java
+@@ -364,6 +364,8 @@ final class CustomizePage extends Page {
+ 						new Toggle("Hide kill combo", () -> chat.combo, on -> chat.combo = on),
+ 						new Toggle("Hide sales and announcements", () -> chat.ads, on -> chat.ads = on),
+ 						new Words("Hide messages with", "words, separated by commas", () -> chat.words, value -> chat.words = value)))));
++		groups.put("Privacy", List.of(
++				new Feature("Quiet signs and anvils", "Translations and key names stay here unless you edit them", () -> style.textPrivacy, on -> style.textPrivacy = on, List.of())));
+ 		return groups;
+ 	}
+ 
+diff --git b/src/main/resources/astravex.mixins.json a/src/main/resources/astravex.mixins.json
+index 529f2d7..d2e6e1f 100644
+--- b/src/main/resources/astravex.mixins.json
++++ a/src/main/resources/astravex.mixins.json
+@@ -2,7 +2,8 @@
+ 	"required": true,
+ 	"package": "dev.astravex.mixin",
+ 	"compatibilityLevel": "JAVA_25",
+-	"client": ["AvatarRendererMixin",
++	"client": ["AnvilScreenMixin",
++		"AvatarRendererMixin",
+ 		"BossBarAccessor",
+ 		"CameraMixin",
+ 		"CapeLayerMixin",
+@@ -30,6 +31,7 @@
+ 		"ParticleEngineMixin",
+ 		"PlayerTabOverlayMixin",
+ 		"RenderSetupMixin",
++		"SignEditScreenMixin",
+ 		"SkyRendererMixin",
+ 		"TabListAccessor",
+ 		"TextureTransformMixin",
